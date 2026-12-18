@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=ChillNote
+Comment=Catatan lokal dengan editor rich-text dan jurnal harian
+Exec=/home/kholil/Data/dev/rust/chillNote/target/release/chillnote
+Icon=/home/kholil/Data/dev/rust/chillNote/assets/icon.png
+Terminal=false
+Categories=Office;TextEditor;
+StartupWMClass=chillnote
