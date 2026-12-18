@@ -111,6 +111,29 @@ Cakupan tes: unit (parser Markdown, perintah editor, pipeline gambar/EXIF, kalen
 - Import **Ganti semua**: menghapus catatan/sampah/attachment lalu memuat isi bundle dalam satu transaksi (gagal = rollback); pengaturan tidak berubah.
 - Gambar di database disimpan sebagai BLOB (`attachments`); base64 hanya dipakai di bundle export/import sesuai kebutuhan portabilitas.
 
+## GitHub Actions / Rilis
+
+Remote: `git@github.com:amdkholil/chillnote.git`
+
+Workflow `.github/workflows/release.yml`:
+
+- **Push ke `main` / `workflow_dispatch`**: build `.deb` (Ubuntu) dan `.dmg` (macOS), lalu upload sebagai artifact.
+- **Push tag `v*`** (mis. `git tag v0.1.0 && git push origin v0.1.0`): build keduanya lalu publish ke **GitHub Release** dengan file instalernya.
+
+Cara rilis:
+
+```bash
+git tag v0.1.0
+git push origin main
+git push origin v0.1.0
+```
+
+Build macOS juga bisa dijalankan lokal di mesin macOS:
+
+```bash
+./scripts/build_macos.sh   # menghasilkan target/macos/ChillNote.dmg
+```
+
 ## Paket Debian (.deb)
 
 Build paket `.deb` (butuh `dpkg-deb`, `fakeroot`, `strip`, `gzip` — semuanya ada di sistem Debian/Ubuntu):
