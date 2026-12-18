@@ -1,0 +1,49 @@
+# Changelog
+
+Semua perubahan penting dicatat di file ini. Format mengikuti
+[Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan proyek memakai
+[Semantic Versioning](https://semver.org/lang/id/).
+
+## [Unreleased]
+
+_Belum ada perubahan._
+
+## [0.1.0] - 2026-12-18
+
+Rilis awal ChillNote.
+
+### Added
+
+- Aplikasi desktop Rust + egui/eframe dengan dua mode utama: **Catatan** dan **Harian**.
+- Editor rich-text live-preview: heading, tebal/miring/garis bawah/coret, kode inline &
+  blok kode, kutipan, daftar butir/nomor/tugas, tautan, garis pemisah, undo/redo.
+- Checklist interaktif: klik checkbox untuk toggle, tanpa menyunting sintaks Markdown.
+- Gambar inline: paste dari clipboard, tombol toolbar, atau drag-and-drop file;
+  kompresi otomatis ke maks 512×512, deduplikasi `sha256`, resize non-destruktif,
+  penghapusan lewat tombol `×` atau `Delete`/`Backspace`.
+- Catatan harian: kalender bulanan, navigasi bulan, penanda tanggal, template, dan
+  rollover tugas belum selesai sekali per hari.
+- Pencarian full-text (FTS5), tag `#tag`, wiki-link `[[Judul]]`, backlink, dan tampilan
+  "Semua Tugas".
+- Sampah dengan restore/hapus permanen, pengaturan tema & font, autosave SQLite (WAL).
+- Export/import JSON berversi (gabung / ganti semua) dan export ZIP Markdown + lampiran.
+- Aset brand (`assets/icon.png`, wordmark), ikon jendela, dan launcher `.desktop`.
+- Paket Debian (`scripts/build_deb.sh`) dan bundle macOS `.dmg` (`scripts/build_macos.sh`).
+- GitHub Actions `.github/workflows/release.yml` untuk build artifact dan rilis tag `v*`.
+
+### Fixed
+
+- Sidebar tidak lagi "snap back" saat pembatas digeser; lebar disimpan persis per sesi.
+- Tanggal di bawah kalender tidak terpotong; kartu kalender kini punya margin kanan.
+- Warna gambar tidak rusak saat di-paste (konversi RGBA → RGB diperbaiki).
+- Gambar bisa dihapus: fokus editor dipulihkan setelah klik overlay, tombol `×` ditambahkan,
+  dan `Backspace`/`Delete` di tepi token menghapus seluruh token.
+- Backspace pada konten kaya tidak lagi memicu panic akibat byte range basi di layouter.
+- Checkbox checklist disejajarkan ke glyph teks, diberi hover state, dan tugas selesai
+  otomatis ditandai coret.
+
+### Documentation
+
+- `README.md`, `CHANGELOG.md`, `SECURITY.md`, OpenSpec change `chillnote-mvp`.
+
+[0.1.0]: https://github.com/amdkholil/chillnote/releases/tag/v0.1.0

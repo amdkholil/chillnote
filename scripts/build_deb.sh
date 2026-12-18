@@ -28,6 +28,8 @@ install -m 0755 "$ROOT/target/release/chillnote" "$PKGDIR/usr/bin/chillnote"
 strip --strip-unneeded "$PKGDIR/usr/bin/chillnote"
 install -m 0644 "$ROOT/assets/icon.png" \
   "$PKGDIR/usr/share/icons/hicolor/256x256/apps/chillnote.png"
+install -m 0644 "$ROOT/CHANGELOG.md" "$PKGDIR/usr/share/doc/chillnote/CHANGELOG.md"
+install -m 0644 "$ROOT/SECURITY.md" "$PKGDIR/usr/share/doc/chillnote/SECURITY.md"
 
 cat > "$PKGDIR/usr/share/applications/chillnote.desktop" <<'EOF'
 [Desktop Entry]

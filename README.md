@@ -2,9 +2,11 @@
 
 Aplikasi catatan lokal (offline) dengan **Rust + egui/eframe**: catatan rich-text live-preview, daily note berbasis kalender, gambar inline yang bisa di-resize, pencarian penuh, tag, wiki-link, tampilan semua tugas, serta export/import SQLite.
 
+Dokumentasi tambahan: [CHANGELOG.md](CHANGELOG.md) · [SECURITY.md](SECURITY.md) · [OpenSpec](openspec/)
+
 ## Fitur
 
-- **Catatan**: editor di kiri, daftar judul di kanan; buat (`Ctrl+N`), edit judul, sematkan (pin), urutkan (diperbarui/dibuat/judul), hapus ke sampah dan pulihkan.
+- **Catatan**: daftar judul di kiri (lebar bisa digeser), editor di kanan; buat (`Ctrl+N`), edit judul, sematkan (pin), urutkan (diperbarui/dibuat/judul), hapus ke sampah dan pulihkan.
 - **Editor rich-text** (WYSIWYG Markdown live-preview): heading H1/H2, **tebal**, *miring*, <u>garis bawah</u>, ~~coret~~, `kode inline`, blok kode, kutipan, daftar butir/nomor/tugas, tautan, garis pemisah. Penanda Markdown disembunyikan pada baris tidak aktif dan muncul kembali saat kursor berada di baris tersebut (kecuali prefix tugas yang selalu menjadi checkbox interaktif).
 - **Checklist interaktif**: klik kotak centang untuk toggle langsung, tanpa mengedit sintaks.
 - **Gambar inline**: tiga cara memasukkan gambar — `Ctrl+V` dari clipboard, tombol **Tempel Gambar** di toolbar editor, atau **drag-and-drop file gambar** (PNG/JPEG/WebP/GIF/BMP) ke jendela aplikasi. Gambar otomatis dikompresi agar muat **512x512** (rasio tetap, tanpa memperbesar gambar kecil), opaque → JPEG kualitas 82, transparan → PNG; disimpan sebagai attachment. Kegagalan clipboard/drag ditampilkan sebagai notifikasi, bukan gagal diam-diam. Di editor, klik gambar lalu seret sudut untuk resize (rasio terkunci, tahan `Shift` untuk bebas, minimum 32 px, maksimum lebar kolom). Hapus gambar dengan tombol **×** di tengah atas gambar yang dipilih, atau tekan `Delete`/`Backspace` saat kursor tepat di samping gambar (token dihapus utuh, bukan karakter per karakter). Resize **non-destruktif**: hanya ukuran tampil yang berubah, byte gambar tersimpan tidak di-encode ulang.
@@ -184,15 +186,26 @@ cp chillnote.desktop ~/.local/share/applications/
 
 ```text
 src/
-  main.rs            bootstrap eframe, ukuran/posisi jendela awal
-  app.rs             AppState, aksi/navigasi, autosave, worker, jendela
+  main.rs            bootstrap eframe, ikon jendela, ukuran/posisi awal
+  app.rs             AppState, aksi/navigasi, autosave, worker, sidebar, jendela
   views.rs           seluruh tampilan egui (tema Swiss-modern, tenang)
+  brand.rs           aset icon/logo yang di-embed + texture handle
   theme.rs           palet Gelap/Terang + format teks editor
   domain/            model, kalender, parser Markdown + ekstraksi derived data
   editor/            state editor, commands, layouter live-preview, overlay
   storage/           SQLite repository/migrasi, pipeline gambar, export/import
-tests/               storage_integration, app_state, ui_kittest
+tests/               storage_integration, app_state, ui_kittest, dll.
+assets/              generator + PNG icon & wordmark
+scripts/             build_deb.sh, build_macos.sh
+.github/workflows/   release.yml (build & publish installer)
+openspec/            proposal, design, tasks, spec delta
 ```
+
+## Keamanan & Privasi
+
+ChillNote berjalan sepenuhnya lokal: tanpa akun, server, telemetri, atau jaringan.
+Database dan export tidak dienkripsi — gunakan enkripsi disk bila menyimpan data
+sensitif. Detail pelaporan kerentanan ada di [SECURITY.md](SECURITY.md).
 
 ## Backlog (di luar V1)
 
