@@ -51,13 +51,15 @@ fn kittest_notes_view_create_note_and_switch_modes() {
 }
 
 #[test]
-fn kittest_top_bar_uses_embedded_logo() {
+fn kittest_top_bar_is_compact_with_vector_icon() {
     let mut harness = harness_with(state_with_notes());
     harness.run();
 
-    // The "ChillNote" text was replaced by the wordmark image; its alt text
-    // keeps it discoverable for accessibility and tests.
-    assert!(harness.query_by_label("ChillNote").is_some());
+    // The app bar is a lightweight drawn vector icon plus compact tabs;
+    // there is no image texture or wordmark text in the header anymore.
+    assert!(harness.query_all_by_label("Catatan").next().is_some());
+    assert!(harness.query_all_by_label("Harian").next().is_some());
+    assert!(harness.query_by_label("ChillNote").is_none());
 }
 
 #[test]

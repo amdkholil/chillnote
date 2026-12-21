@@ -9,6 +9,11 @@ Semua perubahan penting dicatat di file ini. Format mengikuti
 ### Added
 
 - Dukungan bahasa Indonesia dan English; pengaturan Bahasa di halaman Pengaturan.
+- Ikon app bar vektor ringan (tanpa texture) menggantikan wordmark di header.
+
+### Changed
+
+- Header/app bar lebih ringkas: tinggi 52 → 42 px, tab dan tombol pencarian lebih kecil.
 - Pengecekan versi rilis terbaru via GitHub Releases API (startup + manual), badge
   pembaruan di header, kartu Pengaturan → Pembaruan, dan preferensi opt-out.
 - Modul `src/updater.rs` untuk parsing tag versi dan interpretasi payload rilis.

@@ -43,13 +43,32 @@ pub fn top_bar(ui: &mut Ui, app: &mut AppState) {
     let p = app.palette;
     let s = app.s;
     ui.horizontal_centered(|ui| {
-        let mark = crate::brand::mark(ui.ctx());
-        ui.add(
-            egui::Image::new((mark.id(), mark.resolution_vec2()))
-                .fit_to_exact_size(vec2(30.0, 30.0))
-                .alt_text("ChillNote"),
+        // Minimal vector icon: a rounded note tile with two short lines.
+        // No texture allocation or image decode needed for the app bar.
+        let (icon_rect, _) = ui.allocate_exact_size(vec2(18.0, 18.0), egui::Sense::hover());
+        let icon = icon_rect.shrink(1.0);
+        ui.painter().rect(
+            icon,
+            egui::CornerRadius::same(4),
+            Color32::TRANSPARENT,
+            Stroke::new(1.5, p.accent),
+            StrokeKind::Inside,
         );
-        ui.add_space(14.0);
+        ui.painter().line_segment(
+            [
+                pos2(icon.left() + 4.0, icon.top() + 6.0),
+                pos2(icon.right() - 4.0, icon.top() + 6.0),
+            ],
+            Stroke::new(1.4, p.accent),
+        );
+        ui.painter().line_segment(
+            [
+                pos2(icon.left() + 4.0, icon.top() + 10.0),
+                pos2(icon.right() - 7.0, icon.top() + 10.0),
+            ],
+            Stroke::new(1.4, p.gold),
+        );
+        ui.add_space(8.0);
         let tabs = [
             (AppMode::Notes, s.tab_notes),
             (AppMode::Daily, s.tab_daily),
@@ -106,13 +125,13 @@ pub fn top_bar(ui: &mut Ui, app: &mut AppState) {
             ui.add_space(4.0);
             let search_btn = Button::new(
                 RichText::new(s.search_button)
-                    .size(13.0)
+                    .size(12.0)
                     .color(p.text_muted),
             )
             .fill(p.bg)
             .stroke(Stroke::new(1.0, p.border))
             .corner_radius(CornerRadius::same(8));
-            if ui.add(search_btn).clicked() {
+            if ui.add(search_btn).on_hover_text("Ctrl+K").clicked() {
                 app.open_search();
             }
         });
@@ -124,7 +143,7 @@ pub fn top_bar(ui: &mut Ui, app: &mut AppState) {
 
 fn tab_button(ui: &mut Ui, label: &str, active: bool, p: &Palette) -> egui::Response {
     let text = RichText::new(label)
-        .size(14.0)
+        .size(12.5)
         .color(if active { p.accent } else { p.text_muted });
     let btn = Button::new(text).frame(false).fill(if active {
         p.accent_soft
@@ -136,8 +155,8 @@ fn tab_button(ui: &mut Ui, label: &str, active: bool, p: &Palette) -> egui::Resp
         let r = resp.rect;
         ui.painter().rect_filled(
             egui::Rect::from_min_size(
-                pos2(r.left() + 7.0, r.bottom() - 2.2),
-                vec2((r.width() - 14.0).max(4.0), 2.0),
+                pos2(r.left() + 5.0, r.bottom() - 1.8),
+                vec2((r.width() - 10.0).max(4.0), 1.8),
             ),
             1.0,
             p.accent,

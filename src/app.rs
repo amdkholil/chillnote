@@ -1531,12 +1531,12 @@ impl AppState {
         // Views.
         egui::Panel::top("top_bar")
             .resizable(false)
-            .exact_size(52.0)
+            .exact_size(42.0)
             .frame(
                 egui::Frame::NONE
                     .fill(self.palette.panel)
                     .stroke(egui::Stroke::new(1.0, self.palette.border))
-                    .inner_margin(egui::Margin::symmetric(16, 8)),
+                    .inner_margin(egui::Margin::symmetric(12, 5)),
             )
             .show(ui, |ui| views::top_bar(ui, self));
 
