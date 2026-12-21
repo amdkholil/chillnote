@@ -2,16 +2,16 @@
 
 ## Purpose
 
-Defines how regular notes are created, edited, organized, saved, and recovered, including the two-pane layout with the editor on the left and the note title list on the right.
+Defines how regular notes are created, edited, organized, saved, and recovered, including the two-pane layout with the note title list on the left and the editor on the right.
 
 ## Requirements
 
 ### Requirement: Notes view uses editor-left, list-right layout
-In Notes mode the application SHALL show the note editor on the left and a list of note titles on the right, with the currently open note highlighted, and SHALL let the user switch between Notes mode and Daily Notes mode.
+In Notes mode the application SHALL show a list of note titles on the left and the note editor on the right, with the currently open note highlighted, and SHALL let the user switch between Notes mode and Daily Notes mode.
 
 #### Scenario: Opening a note from the list
-- **WHEN** the user clicks a note title in the right-hand list
-- **THEN** the editor on the left loads that note's content and the clicked title is highlighted
+- **WHEN** the user clicks a note title in the left-hand list
+- **THEN** the editor on the right loads that note's content and the clicked title is highlighted
 
 #### Scenario: Switching modes
 - **WHEN** the user switches from Daily Notes to Notes mode
