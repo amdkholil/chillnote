@@ -6,6 +6,10 @@ Semua perubahan penting dicatat di file ini. Format mengikuti
 
 ## [Unreleased]
 
+_Belum ada perubahan._
+
+## [0.2.0] - 2026-12-21
+
 ### Added
 
 - Dukungan bahasa Indonesia dan English; pengaturan Bahasa di halaman Pengaturan.
@@ -18,9 +22,6 @@ Semua perubahan penting dicatat di file ini. Format mengikuti
 - Pengecekan versi rilis terbaru via GitHub Releases API (startup + manual), badge
   pembaruan di header, kartu Pengaturan → Pembaruan, dan preferensi opt-out.
 - Modul `src/updater.rs` untuk parsing tag versi dan interpretasi payload rilis.
-
-### Changed
-
 - `SECURITY.md` dan `README.md` diperbarui untuk menjelaskan satu koneksi keluar
   opsional ke endpoint rilis publik.
 
@@ -67,4 +68,5 @@ Rilis awal ChillNote.
 
 - `README.md`, `CHANGELOG.md`, `SECURITY.md`, OpenSpec change `chillnote-mvp`.
 
+[0.2.0]: https://github.com/amdkholil/chillnote/releases/tag/v0.2.0
 [0.1.0]: https://github.com/amdkholil/chillnote/releases/tag/v0.1.0

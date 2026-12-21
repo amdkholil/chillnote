@@ -121,14 +121,14 @@ Remote: `git@github.com:amdkholil/chillnote.git`
 Workflow `.github/workflows/release.yml`:
 
 - **Push ke `main` / `workflow_dispatch`**: build `.deb` (Ubuntu) dan `.dmg` (macOS), lalu upload sebagai artifact.
-- **Push tag `v*`** (mis. `git tag v0.1.0 && git push origin v0.1.0`): build keduanya lalu publish ke **GitHub Release** dengan file instalernya.
+- **Push tag `v*`** (mis. `git tag v0.2.0 && git push origin v0.2.0`): build keduanya lalu publish ke **GitHub Release** dengan file instalernya.
 
 Cara rilis:
 
 ```bash
-git tag v0.1.0
+git tag v0.2.0
 git push origin main
-git push origin v0.1.0
+git push origin v0.2.0
 ```
 
 Build macOS juga bisa dijalankan lokal di mesin macOS:
@@ -145,7 +145,7 @@ Build paket `.deb` (butuh `dpkg-deb`, `fakeroot`, `strip`, `gzip` — semuanya a
 ./scripts/build_deb.sh
 ```
 
-Hasil: `target/debian/chillnote_0.1.0_amd64.deb`. Paket memasang:
+Hasil: `target/debian/chillnote_0.2.0_amd64.deb`. Paket memasang:
 
 - `/usr/bin/chillnote`
 - `/usr/share/applications/chillnote.desktop` (launcher dengan `Exec=chillnote`, `Icon=chillnote`)
@@ -155,7 +155,7 @@ Hasil: `target/debian/chillnote_0.1.0_amd64.deb`. Paket memasang:
 Install/remove:
 
 ```bash
-sudo dpkg -i target/debian/chillnote_0.1.0_amd64.deb
+sudo dpkg -i target/debian/chillnote_0.2.0_amd64.deb
 sudo apt install -f          # bila ada dependensi yang belum terpenuhi
 sudo apt remove chillnote
 ```

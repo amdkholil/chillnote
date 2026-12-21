@@ -5,7 +5,7 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 ROOT="$(pwd)"
-VERSION="0.1.0"
+VERSION="0.2.0"
 ARCH="$(dpkg --print-architecture)"
 OUT="$ROOT/target/debian"
 PKG="chillnote_${VERSION}_${ARCH}"
