@@ -18,6 +18,7 @@ use crate::domain::{NoteKind, SortMode, TaskEntry, ThemeMode};
 use crate::editor::commands::{apply_block_style, BlockStyle, MarkKind};
 use crate::editor::view::current_selection_bytes;
 use crate::editor::{EditorCommand, EditorEvents};
+use crate::icons::{Icon, Icons};
 use crate::storage::export::ImportMode;
 use crate::theme::Palette;
 
@@ -70,15 +71,16 @@ pub fn top_bar(ui: &mut Ui, app: &mut AppState) {
         );
         ui.add_space(8.0);
         let tabs = [
-            (AppMode::Notes, s.tab_notes),
-            (AppMode::Daily, s.tab_daily),
-            (AppMode::Tasks, s.tab_tasks),
-            (AppMode::Trash, s.tab_trash),
+            (AppMode::Notes, Icon::Notes, s.tab_notes),
+            (AppMode::Daily, Icon::Calendar, s.tab_daily),
+            (AppMode::Tasks, Icon::Tasks, s.tab_tasks),
+            (AppMode::Trash, Icon::Trash, s.tab_trash),
         ];
+        let current_mode = app.mode;
         let mut switch_to = None;
-        for (mode, label) in tabs {
-            let active = app.mode == mode;
-            if tab_button(ui, label, active, &p).clicked() && !active {
+        for (mode, icon, label) in tabs {
+            let active = current_mode == mode;
+            if tab_button(ui, &mut app.icons, icon, label, active, &p).clicked() && !active {
                 switch_to = Some(mode);
             }
         }
@@ -87,10 +89,14 @@ pub fn top_bar(ui: &mut Ui, app: &mut AppState) {
                 if let crate::updater::UpdateStatus::Available { version, url } = &app.update_status
                 {
                     let (version, url) = (version.clone(), url.clone());
+                    let close_icon = app.icons.image(ui.ctx(), Icon::Close, p.text_muted);
                     if ui
                         .add(
-                            Button::new(RichText::new("×").size(13.0).color(p.text_muted))
-                                .frame(false),
+                            Button::image_and_text(
+                                close_icon,
+                                RichText::new("×").size(12.0).color(p.text_muted),
+                            )
+                            .frame(false),
                         )
                         .on_hover_text(s.update_ignore)
                         .clicked()
@@ -98,9 +104,11 @@ pub fn top_bar(ui: &mut Ui, app: &mut AppState) {
                         app.dismiss_update_badge();
                     }
                     ui.add_space(4.0);
+                    let refresh_icon = app.icons.image(ui.ctx(), Icon::Refresh, p.accent);
                     if ui
                         .add(
-                            Button::new(
+                            Button::image_and_text(
+                                refresh_icon,
                                 RichText::new(s.update_badge_fmt.replace("{v}", &version))
                                     .size(12.0)
                                     .color(p.accent),
@@ -119,11 +127,23 @@ pub fn top_bar(ui: &mut Ui, app: &mut AppState) {
             }
 
             let settings_active = app.mode == AppMode::Settings;
-            if tab_button(ui, s.tab_settings, settings_active, &p).clicked() && !settings_active {
+            if tab_button(
+                ui,
+                &mut app.icons,
+                Icon::Settings,
+                s.tab_settings,
+                settings_active,
+                &p,
+            )
+            .clicked()
+                && !settings_active
+            {
                 switch_to = Some(AppMode::Settings);
             }
             ui.add_space(4.0);
-            let search_btn = Button::new(
+            let search_icon = app.icons.image(ui.ctx(), Icon::Search, p.text_muted);
+            let search_btn = Button::image_and_text(
+                search_icon,
                 RichText::new(s.search_button)
                     .size(12.0)
                     .color(p.text_muted),
@@ -141,15 +161,24 @@ pub fn top_bar(ui: &mut Ui, app: &mut AppState) {
     });
 }
 
-fn tab_button(ui: &mut Ui, label: &str, active: bool, p: &Palette) -> egui::Response {
-    let text = RichText::new(label)
-        .size(12.5)
-        .color(if active { p.accent } else { p.text_muted });
-    let btn = Button::new(text).frame(false).fill(if active {
-        p.accent_soft
-    } else {
-        Color32::TRANSPARENT
-    });
+fn tab_button(
+    ui: &mut Ui,
+    icons: &mut Icons,
+    icon: Icon,
+    label: &str,
+    active: bool,
+    p: &Palette,
+) -> egui::Response {
+    let color = if active { p.accent } else { p.text_muted };
+    let image = icons.image(ui.ctx(), icon, color);
+    let text = RichText::new(label).size(12.5).color(color);
+    let btn = Button::image_and_text(image, text)
+        .frame(false)
+        .fill(if active {
+            p.accent_soft
+        } else {
+            Color32::TRANSPARENT
+        });
     let resp = ui.add(btn);
     if active {
         let r = resp.rect;
@@ -189,10 +218,14 @@ pub fn notes_sidebar(ui: &mut Ui, app: &mut AppState) {
                 .color(p.text),
         );
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            let add_btn = Button::new(RichText::new(s.new_note).size(13.0).color(Color32::WHITE))
-                .fill(p.accent)
-                .stroke(Stroke::NONE)
-                .corner_radius(CornerRadius::same(8));
+            let add_icon = app.icons.image(ui.ctx(), Icon::Plus, Color32::WHITE);
+            let add_btn = Button::image_and_text(
+                add_icon,
+                RichText::new(s.new_note).size(13.0).color(Color32::WHITE),
+            )
+            .fill(p.accent)
+            .stroke(Stroke::NONE)
+            .corner_radius(CornerRadius::same(8));
             if ui.add(add_btn).clicked() {
                 actions.push(NoteSidebarAction::New);
             }
@@ -321,9 +354,11 @@ pub fn notes_sidebar(ui: &mut Ui, app: &mut AppState) {
                             }
                             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                                 let pin_label = if note.pinned { s.unpin } else { s.pin };
+                                let pin_icon = app.icons.image(ui.ctx(), Icon::Pin, p.text_muted);
                                 if ui
                                     .add(
-                                        Button::new(
+                                        Button::image_and_text(
+                                            pin_icon,
                                             RichText::new(pin_label).size(11.0).color(p.text_muted),
                                         )
                                         .frame(false),
@@ -373,9 +408,11 @@ pub fn notes_sidebar(ui: &mut Ui, app: &mut AppState) {
                                     .color(p.text_muted),
                             );
                             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                                let del_icon = app.icons.image(ui.ctx(), Icon::Trash, p.danger);
                                 if ui
                                     .add(
-                                        Button::new(
+                                        Button::image_and_text(
+                                            del_icon,
                                             RichText::new(s.delete).size(11.0).color(p.danger),
                                         )
                                         .frame(false),
@@ -453,9 +490,10 @@ pub fn daily_sidebar(ui: &mut Ui, app: &mut AppState) {
             ui.horizontal(|ui| {
                 ui.label(RichText::new(s.calendar).size(17.0).strong().color(p.text));
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    let today_icon = app.icons.image(ui.ctx(), Icon::Today, p.text);
                     if ui
                         .add(
-                            Button::new(RichText::new(s.today).size(12.0))
+                            Button::image_and_text(today_icon, RichText::new(s.today).size(12.0))
                                 .fill(p.bg)
                                 .stroke(Stroke::new(1.0, p.border)),
                         )
@@ -475,7 +513,7 @@ pub fn daily_sidebar(ui: &mut Ui, app: &mut AppState) {
                 .show(ui, |ui| {
                     ui.set_width(ui.available_width());
                     ui.horizontal(|ui| {
-                        let prev = nav_button(ui, "«", &p);
+                        let prev = nav_button(ui, &mut app.icons, Icon::Prev, "«", &p);
                         if prev.clicked() {
                             nav_prev = true;
                         }
@@ -506,7 +544,7 @@ pub fn daily_sidebar(ui: &mut Ui, app: &mut AppState) {
                                 });
                             },
                         );
-                        if nav_button(ui, "»", &p).clicked() {
+                        if nav_button(ui, &mut app.icons, Icon::Next, "»", &p).clicked() {
                             nav_next = true;
                         }
                     });
@@ -652,9 +690,16 @@ pub fn daily_sidebar(ui: &mut Ui, app: &mut AppState) {
     }
 }
 
-fn nav_button(ui: &mut Ui, label: &str, p: &Palette) -> egui::Response {
+fn nav_button(
+    ui: &mut Ui,
+    icons: &mut Icons,
+    icon: Icon,
+    label: &str,
+    p: &Palette,
+) -> egui::Response {
+    let image = icons.image(ui.ctx(), icon, p.text);
     ui.add(
-        Button::new(RichText::new(label).size(17.0).color(p.text))
+        Button::image_and_text(image, RichText::new(label).size(14.0).color(p.text))
             .fill(p.bg)
             .stroke(Stroke::new(1.0, p.border))
             .corner_radius(CornerRadius::same(8)),
@@ -714,11 +759,15 @@ pub fn editor_pane(ui: &mut Ui, app: &mut AppState) {
             ui.with_layout(Layout::right_to_left(Align::Min), |ui| {
                 if app.editor.note_id.is_some()
                     && ui
-                        .add(
-                            Button::new(RichText::new(s.delete).size(12.0).color(p.danger))
-                                .fill(p.card)
-                                .stroke(Stroke::new(1.0, p.border)),
-                        )
+                        .add({
+                            let icon = app.icons.image(ui.ctx(), Icon::Trash, p.danger);
+                            Button::image_and_text(
+                                icon,
+                                RichText::new(s.delete).size(12.0).color(p.danger),
+                            )
+                            .fill(p.card)
+                            .stroke(Stroke::new(1.0, p.border))
+                        })
                         .on_hover_text(s.delete_daily_tooltip)
                         .clicked()
                 {
@@ -798,12 +847,16 @@ pub fn editor_pane(ui: &mut Ui, app: &mut AppState) {
         }
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             if ui
-                .add(
-                    Button::new(RichText::new(s.paste_image).size(12.0).color(p.accent))
-                        .fill(p.accent_soft)
-                        .stroke(Stroke::new(1.0, p.border))
-                        .corner_radius(CornerRadius::same(6)),
-                )
+                .add({
+                    let icon = app.icons.image(ui.ctx(), Icon::Image, p.accent);
+                    Button::image_and_text(
+                        icon,
+                        RichText::new(s.paste_image).size(12.0).color(p.accent),
+                    )
+                    .fill(p.accent_soft)
+                    .stroke(Stroke::new(1.0, p.border))
+                    .corner_radius(CornerRadius::same(6))
+                })
                 .on_hover_text(s.paste_image_hover)
                 .clicked()
             {
@@ -820,15 +873,20 @@ pub fn editor_pane(ui: &mut Ui, app: &mut AppState) {
                 .size(12.0)
                 .color(if selected { p.accent } else { p.text_muted });
             if ui
-                .add(
-                    Button::new(text)
+                .add({
+                    let icon = app.icons.image(
+                        ui.ctx(),
+                        Icon::Link,
+                        if selected { p.accent } else { p.text_muted },
+                    );
+                    Button::image_and_text(icon, text)
                         .fill(if selected {
                             p.accent_soft
                         } else {
                             Color32::TRANSPARENT
                         })
-                        .stroke(Stroke::NONE),
-                )
+                        .stroke(Stroke::NONE)
+                })
                 .clicked()
             {
                 app.show_backlinks = !app.show_backlinks;
@@ -1144,12 +1202,15 @@ pub fn trash_view(ui: &mut Ui, app: &mut AppState) {
         );
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             if ui
-                .add_enabled(
-                    !app.trash.is_empty(),
-                    Button::new(RichText::new(s.empty_trash).size(12.5).color(p.danger))
-                        .fill(p.card)
-                        .stroke(Stroke::new(1.0, p.border)),
-                )
+                .add_enabled(!app.trash.is_empty(), {
+                    let icon = app.icons.image(ui.ctx(), Icon::Trash, p.danger);
+                    Button::image_and_text(
+                        icon,
+                        RichText::new(s.empty_trash).size(12.5).color(p.danger),
+                    )
+                    .fill(p.card)
+                    .stroke(Stroke::new(1.0, p.border))
+                })
                 .clicked()
             {
                 app.confirm = Some(ConfirmAction::EmptyTrash);
@@ -1216,27 +1277,32 @@ pub fn trash_view(ui: &mut Ui, app: &mut AppState) {
                             });
                             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                                 if ui
-                                    .add(
-                                        Button::new(
+                                    .add({
+                                        let icon = app.icons.image(ui.ctx(), Icon::Trash, p.danger);
+                                        Button::image_and_text(
+                                            icon,
                                             RichText::new(s.permanent_delete)
                                                 .size(12.0)
                                                 .color(p.danger),
                                         )
                                         .fill(p.bg)
-                                        .stroke(Stroke::new(1.0, p.border)),
-                                    )
+                                        .stroke(Stroke::new(1.0, p.border))
+                                    })
                                     .clicked()
                                 {
                                     delete_id = Some(note.id.clone());
                                 }
                                 if ui
-                                    .add(
-                                        Button::new(
+                                    .add({
+                                        let icon =
+                                            app.icons.image(ui.ctx(), Icon::Restore, p.accent);
+                                        Button::image_and_text(
+                                            icon,
                                             RichText::new(s.restore).size(12.0).color(p.accent),
                                         )
                                         .fill(p.accent_soft)
-                                        .stroke(Stroke::new(1.0, p.border)),
-                                    )
+                                        .stroke(Stroke::new(1.0, p.border))
+                                    })
                                     .clicked()
                                 {
                                     restore_id = Some(note.id.clone());
@@ -1390,12 +1456,12 @@ pub fn settings_view(ui: &mut Ui, app: &mut AppState) {
                 ui.add_space(6.0);
                 ui.horizontal_wrapped(|ui| {
                     if ui
-                        .add_enabled(
-                            !app.update_in_flight,
-                            Button::new(s.update_check_now)
+                        .add_enabled(!app.update_in_flight, {
+                            let icon = app.icons.image(ui.ctx(), Icon::Refresh, p.text);
+                            Button::image_and_text(icon, s.update_check_now)
                                 .fill(p.bg)
-                                .stroke(Stroke::new(1.0, p.border)),
-                        )
+                                .stroke(Stroke::new(1.0, p.border))
+                        })
                         .on_hover_text(s.update_check_hover)
                         .clicked()
                     {
@@ -1405,11 +1471,15 @@ pub fn settings_view(ui: &mut Ui, app: &mut AppState) {
                     {
                         let url = url.clone();
                         if ui
-                            .add(
-                                Button::new(RichText::new(s.update_open_release).color(p.accent))
-                                    .fill(p.accent_soft)
-                                    .stroke(Stroke::new(1.0, p.border)),
-                            )
+                            .add({
+                                let icon = app.icons.image(ui.ctx(), Icon::Link, p.accent);
+                                Button::image_and_text(
+                                    icon,
+                                    RichText::new(s.update_open_release).color(p.accent),
+                                )
+                                .fill(p.accent_soft)
+                                .stroke(Stroke::new(1.0, p.border))
+                            })
                             .clicked()
                         {
                             app.open_url(&url);
@@ -1486,7 +1556,10 @@ pub fn settings_view(ui: &mut Ui, app: &mut AppState) {
 
                 ui.horizontal_wrapped(|ui| {
                     if ui
-                        .add_enabled(enabled, Button::new(s.export_json))
+                        .add_enabled(enabled, {
+                            let icon = app.icons.image(ui.ctx(), Icon::Export, p.text);
+                            Button::image_and_text(icon, s.export_json)
+                        })
                         .clicked()
                     {
                         if let Some(path) = rfd::FileDialog::new()
@@ -1498,7 +1571,10 @@ pub fn settings_view(ui: &mut Ui, app: &mut AppState) {
                         }
                     }
                     if ui
-                        .add_enabled(enabled, Button::new(s.export_markdown))
+                        .add_enabled(enabled, {
+                            let icon = app.icons.image(ui.ctx(), Icon::Export, p.text);
+                            Button::image_and_text(icon, s.export_markdown)
+                        })
                         .clicked()
                     {
                         if let Some(path) = rfd::FileDialog::new()
@@ -1510,7 +1586,10 @@ pub fn settings_view(ui: &mut Ui, app: &mut AppState) {
                         }
                     }
                     if ui
-                        .add_enabled(enabled, Button::new(s.import_merge))
+                        .add_enabled(enabled, {
+                            let icon = app.icons.image(ui.ctx(), Icon::Import, p.text);
+                            Button::image_and_text(icon, s.import_merge)
+                        })
                         .clicked()
                     {
                         if let Some(path) = rfd::FileDialog::new()
@@ -1521,7 +1600,10 @@ pub fn settings_view(ui: &mut Ui, app: &mut AppState) {
                         }
                     }
                     if ui
-                        .add_enabled(enabled, Button::new(s.import_replace))
+                        .add_enabled(enabled, {
+                            let icon = app.icons.image(ui.ctx(), Icon::Import, p.text);
+                            Button::image_and_text(icon, s.import_replace)
+                        })
                         .clicked()
                     {
                         if let Some(path) = rfd::FileDialog::new()
@@ -1843,25 +1925,28 @@ fn confirm_modal(ctx: &Context, app: &mut AppState) {
             ui.add_space(14.0);
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 if ui
-                    .add(
-                        Button::new(
+                    .add({
+                        let icon = app.icons.image(ui.ctx(), Icon::Check, Color32::WHITE);
+                        Button::image_and_text(
+                            icon,
                             RichText::new(confirm_label)
                                 .color(Color32::WHITE)
                                 .size(13.0),
                         )
                         .fill(if destructive { p.danger } else { p.accent })
-                        .stroke(Stroke::NONE),
-                    )
+                        .stroke(Stroke::NONE)
+                    })
                     .clicked()
                 {
                     confirmed = true;
                 }
                 if ui
-                    .add(
-                        Button::new(RichText::new(s.cancel).size(13.0))
+                    .add({
+                        let icon = app.icons.image(ui.ctx(), Icon::Close, p.text);
+                        Button::image_and_text(icon, RichText::new(s.cancel).size(13.0))
                             .fill(p.bg)
-                            .stroke(Stroke::new(1.0, p.border)),
-                    )
+                            .stroke(Stroke::new(1.0, p.border))
+                    })
                     .clicked()
                 {
                     cancelled = true;

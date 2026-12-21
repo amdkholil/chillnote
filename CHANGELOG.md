@@ -10,6 +10,7 @@ Semua perubahan penting dicatat di file ini. Format mengikuti
 
 - Dukungan bahasa Indonesia dan English; pengaturan Bahasa di halaman Pengaturan.
 - Ikon app bar vektor ringan (tanpa texture) menggantikan wordmark di header.
+- Ikon prosedural 16×16 pada tombol utama (tab, cari, pengaturan, baru, pin, hapus, kalender, ekspor/impor, konfirmasi, pembaruan).
 
 ### Changed
 

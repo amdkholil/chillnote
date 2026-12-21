@@ -16,6 +16,7 @@ use crate::domain::{
 };
 use crate::editor::{EditorState, ImageTextures};
 use crate::i18n::{Language, Strings};
+use crate::icons::Icons;
 use crate::storage::export::{ImportMode, ImportSummary};
 use crate::storage::images::{self, ProcessedImage};
 use crate::storage::Repository;
@@ -66,6 +67,7 @@ pub struct AppState {
     pub palette: Palette,
     pub lang: Language,
     pub s: Strings,
+    pub icons: Icons,
     pub mode: AppMode,
     pub editor: EditorState,
     pub textures: ImageTextures,
@@ -174,6 +176,7 @@ impl AppState {
             palette: palette(settings.theme),
             lang: settings.language,
             s: Strings::for_language(settings.language),
+            icons: Icons::default(),
             settings,
             mode: AppMode::Notes,
             editor: EditorState::new(),

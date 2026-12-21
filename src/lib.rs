@@ -3,6 +3,7 @@ pub mod brand;
 pub mod domain;
 pub mod editor;
 pub mod i18n;
+pub mod icons;
 pub mod storage;
 pub mod theme;
 pub mod updater;
