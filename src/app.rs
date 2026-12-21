@@ -19,6 +19,7 @@ use crate::storage::export::{ImportMode, ImportSummary};
 use crate::storage::images::{self, ProcessedImage};
 use crate::storage::Repository;
 use crate::theme::{apply_theme, palette, Palette};
+use crate::updater::{self, UpdateStatus};
 use crate::views;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -99,6 +100,13 @@ pub struct AppState {
     pub trash: Vec<Note>,
     pub confirm: Option<ConfirmAction>,
 
+    // Release updates
+    pub update_status: UpdateStatus,
+    pub update_tx: Sender<UpdateStatus>,
+    pub update_rx: Receiver<UpdateStatus>,
+    pub update_in_flight: bool,
+    pub update_badge_visible: bool,
+
     // Settings / jobs / toasts
     pub toasts: Vec<Toast>,
     pub pending_job: Option<Receiver<JobFinished>>,
@@ -156,6 +164,7 @@ impl AppState {
             .clamp(240.0, 480.0);
         let today = today_local();
         let (image_tx, image_rx) = mpsc::channel();
+        let (update_tx, update_rx) = mpsc::channel();
         let mut app = Self {
             repo,
             db_path,
@@ -187,6 +196,11 @@ impl AppState {
             show_completed_tasks: false,
             trash: Vec::new(),
             confirm: None,
+            update_status: UpdateStatus::Idle,
+            update_tx,
+            update_rx,
+            update_in_flight: false,
+            update_badge_visible: false,
             toasts: Vec::new(),
             pending_job: None,
             job_progress: None,
@@ -207,6 +221,56 @@ impl AppState {
         }
         app.reload_marks();
         app
+    }
+
+    /// Called once by the native entry point, after the window is created.
+    /// Kept separate from `new()` so headless tests never make network calls.
+    pub fn start(&mut self) {
+        if self.settings.update_check_enabled {
+            self.check_for_updates();
+        }
+    }
+
+    pub fn check_for_updates(&mut self) {
+        if self.update_in_flight {
+            return;
+        }
+        self.update_in_flight = true;
+        self.update_status = UpdateStatus::Checking;
+
+        let tx = self.update_tx.clone();
+        let current = env!("CARGO_PKG_VERSION").to_string();
+        std::thread::spawn(move || {
+            let config = ureq::Agent::config_builder()
+                .timeout_global(Some(Duration::from_secs(8)))
+                .build();
+            let agent = ureq::Agent::new_with_config(config);
+            let status = match agent
+                .get(updater::RELEASES_URL)
+                .header("User-Agent", "chillnote-update-check")
+                .call()
+            {
+                Ok(mut response) => match response.body_mut().read_to_string() {
+                    Ok(body) => updater::parse_release_response(&body, &current),
+                    Err(_) => UpdateStatus::Failed,
+                },
+                Err(_) => UpdateStatus::Failed,
+            };
+            let _ = tx.send(status);
+        });
+    }
+
+    pub fn set_update_check_enabled(&mut self, enabled: bool) {
+        self.settings.update_check_enabled = enabled;
+        self.save_settings_now();
+    }
+
+    pub fn dismiss_update_badge(&mut self) {
+        self.update_badge_visible = false;
+        if let UpdateStatus::Available { version, .. } = &self.update_status {
+            self.settings.last_notified_version = Some(version.clone());
+            self.save_settings_now();
+        }
     }
 
     pub fn busy(&self) -> bool {
@@ -979,6 +1043,21 @@ impl AppState {
                 }
                 Err(e) => self.toast(format!("Gagal memproses gambar: {e}"), true),
             }
+        }
+
+        while let Ok(status) = self.update_rx.try_recv() {
+            self.update_in_flight = false;
+            self.settings.last_update_check = Some(now_unix());
+            let mut badge = false;
+            if let UpdateStatus::Available { version, .. } = &status {
+                if self.settings.last_notified_version.as_deref() != Some(version.as_str()) {
+                    badge = true;
+                    self.settings.last_notified_version = Some(version.clone());
+                }
+            }
+            self.update_status = status;
+            self.update_badge_visible = badge;
+            self.save_settings_now();
         }
     }
 

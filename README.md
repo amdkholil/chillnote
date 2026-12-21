@@ -16,7 +16,8 @@ Dokumentasi tambahan: [CHANGELOG.md](CHANGELOG.md) · [SECURITY.md](SECURITY.md)
 - **Semua Tugas**: kumpulan checklist dari seluruh catatan aktif, toggle langsung, opsi tampilkan yang selesai.
 - **Sampah**: restore, hapus permanen dengan konfirmasi, kosongkan sampah; attachment yatim dibersihkan.
 - **Export/Import**: JSON berversi dengan gambar base64 (mode Gabung / Ganti semua), serta export ZIP Markdown + folder `attachments/`.
-- **Pengaturan**: tema Gelap/Terang, ukuran huruf editor 12–24 pt, template harian, referensi pintasan keyboard, ingat ukuran/posisi jendela.
+- **Pengaturan**: tema Gelap/Terang, ukuran huruf editor 12–24 pt, template harian, referensi pintasan keyboard, ingat ukuran/posisi jendela, dan pengaturan pengecekan versi (otomatis/manual).
+- **Pembaruan**: saat startup aplikasi mengecek rilis stabil terbaru melalui GitHub API; bila ada versi baru, badge ringan muncul di header dengan tombol membuka halaman rilis. Tidak ada unduhan/self-update otomatis. Pengecekan bisa dimatikan di Pengaturan → Pembaruan.
 - **Penyimpanan**: SQLite (WAL) di direktori data aplikasi; autosave debounce 500 ms + flush saat pindah catatan/mode atau menutup jendela.
 
 ## Kebutuhan
@@ -203,9 +204,11 @@ openspec/            proposal, design, tasks, spec delta
 
 ## Keamanan & Privasi
 
-ChillNote berjalan sepenuhnya lokal: tanpa akun, server, telemetri, atau jaringan.
-Database dan export tidak dienkripsi — gunakan enkripsi disk bila menyimpan data
-sensitif. Detail pelaporan kerentanan ada di [SECURITY.md](SECURITY.md).
+ChillNote berjalan lokal: tanpa akun, server, atau telemetri. Satu-satunya koneksi
+keluar adalah pengecekan versi opsional ke GitHub Releases API (bisa dimatikan di
+Pengaturan → Pembaruan). Database dan export tidak dienkripsi — gunakan enkripsi disk
+bila menyimpan data sensitif. Detail pelaporan kerentanan ada di
+[SECURITY.md](SECURITY.md).
 
 ## Backlog (di luar V1)
 

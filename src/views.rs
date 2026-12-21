@@ -63,6 +63,41 @@ pub fn top_bar(ui: &mut Ui, app: &mut AppState) {
             }
         }
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            if app.update_badge_visible {
+                if let crate::updater::UpdateStatus::Available { version, url } = &app.update_status
+                {
+                    let (version, url) = (version.clone(), url.clone());
+                    if ui
+                        .add(
+                            Button::new(RichText::new("×").size(13.0).color(p.text_muted))
+                                .frame(false),
+                        )
+                        .on_hover_text("Abaikan pembaruan ini")
+                        .clicked()
+                    {
+                        app.dismiss_update_badge();
+                    }
+                    ui.add_space(4.0);
+                    if ui
+                        .add(
+                            Button::new(
+                                RichText::new(format!("Pembaruan {version}"))
+                                    .size(12.0)
+                                    .color(p.accent),
+                            )
+                            .fill(p.accent_soft)
+                            .stroke(Stroke::new(1.0, p.border))
+                            .corner_radius(CornerRadius::same(8)),
+                        )
+                        .on_hover_text("Buka halaman rilis")
+                        .clicked()
+                    {
+                        app.open_url(&url);
+                    }
+                    ui.add_space(8.0);
+                }
+            }
+
             let settings_active = app.mode == AppMode::Settings;
             if tab_button(ui, "Pengaturan", settings_active, &p).clicked() && !settings_active {
                 switch_to = Some(AppMode::Settings);
@@ -1282,6 +1317,81 @@ pub fn settings_view(ui: &mut Ui, app: &mut AppState) {
                         .changed()
                     {
                         app.set_font_size(size);
+                    }
+                });
+            });
+
+            ui.add_space(10.0);
+            panel_card(&p).show(ui, |ui| {
+                ui.set_width(ui.available_width());
+                ui.label(
+                    RichText::new("Pembaruan")
+                        .size(14.5)
+                        .strong()
+                        .color(p.text_strong),
+                );
+                ui.add_space(4.0);
+
+                let mut enabled = app.settings.update_check_enabled;
+                if ui
+                    .checkbox(
+                        &mut enabled,
+                        RichText::new("Cek versi baru saat aplikasi dibuka").size(13.0),
+                    )
+                    .changed()
+                {
+                    app.set_update_check_enabled(enabled);
+                }
+
+                let status_text = match &app.update_status {
+                    crate::updater::UpdateStatus::Idle => "Belum pernah dicek.".to_string(),
+                    crate::updater::UpdateStatus::Checking => "Memeriksa...".to_string(),
+                    crate::updater::UpdateStatus::UpToDate => {
+                        "Versi Anda sudah terbaru.".to_string()
+                    }
+                    crate::updater::UpdateStatus::Available { version, .. } => {
+                        format!("Versi baru tersedia: {version}")
+                    }
+                    crate::updater::UpdateStatus::Failed => {
+                        "Pengecekan gagal (perangkat mungkin offline).".to_string()
+                    }
+                };
+                ui.label(RichText::new(status_text).size(12.5).color(p.text_muted));
+                if let Some(ts) = app.settings.last_update_check {
+                    ui.label(
+                        RichText::new(format!("Terakhir dicek {}", fmt_timestamp(ts)))
+                            .size(11.5)
+                            .color(p.text_muted),
+                    );
+                }
+
+                ui.add_space(6.0);
+                ui.horizontal_wrapped(|ui| {
+                    if ui
+                        .add_enabled(
+                            !app.update_in_flight,
+                            Button::new("Periksa sekarang")
+                                .fill(p.bg)
+                                .stroke(Stroke::new(1.0, p.border)),
+                        )
+                        .on_hover_text("Cek rilis terbaru di GitHub")
+                        .clicked()
+                    {
+                        app.check_for_updates();
+                    }
+                    if let crate::updater::UpdateStatus::Available { url, .. } = &app.update_status
+                    {
+                        let url = url.clone();
+                        if ui
+                            .add(
+                                Button::new(RichText::new("Buka halaman rilis").color(p.accent))
+                                    .fill(p.accent_soft)
+                                    .stroke(Stroke::new(1.0, p.border)),
+                            )
+                            .clicked()
+                        {
+                            app.open_url(&url);
+                        }
                     }
                 });
             });

@@ -451,3 +451,51 @@ fn markdown_export_worker_creates_zip() {
     let _ = ImportMode::Merge;
     let _ = Settings::default();
 }
+
+#[test]
+fn update_check_result_is_processed_without_touching_editor() {
+    use chillnote::updater::UpdateStatus;
+
+    let mut app = app_mem();
+    app.new_note();
+    app.editor.buffer = "isi penting".to_string();
+    let buffer = app.editor.buffer.clone();
+    let toast_count = app.toasts.len();
+    app.update_in_flight = true;
+
+    let status = UpdateStatus::Available {
+        version: "v0.2.0".to_string(),
+        url: "https://github.com/amdkholil/chillnote/releases/tag/v0.2.0".to_string(),
+    };
+    app.update_tx.send(status.clone()).unwrap();
+    app.poll_jobs();
+
+    assert_eq!(app.update_status, status);
+    assert!(app.update_badge_visible);
+    assert!(!app.update_in_flight);
+    assert_eq!(app.toasts.len(), toast_count);
+    assert_eq!(app.editor.buffer, buffer);
+    assert_eq!(
+        app.settings.last_notified_version.as_deref(),
+        Some("v0.2.0")
+    );
+    assert!(app.settings.last_update_check.is_some());
+}
+
+#[test]
+fn failed_update_check_is_silent_and_does_not_show_badge() {
+    use chillnote::updater::UpdateStatus;
+
+    let mut app = app_mem();
+    app.new_note();
+    app.editor.buffer = "catatan penting".to_string();
+    let buffer = app.editor.buffer.clone();
+    let toast_count = app.toasts.len();
+    app.update_tx.send(UpdateStatus::Failed).unwrap();
+    app.poll_jobs();
+    assert_eq!(app.update_status, UpdateStatus::Failed);
+    assert!(!app.update_badge_visible);
+    assert_eq!(app.toasts.len(), toast_count);
+    assert!(!app.update_in_flight);
+    assert_eq!(app.editor.buffer, buffer);
+}

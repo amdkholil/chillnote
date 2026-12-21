@@ -387,3 +387,53 @@ fn kittest_sort_combo_and_tag_chip_filter() {
     assert_eq!(harness.state().notes.len(), 2);
     assert!(harness.state().tag_filter.is_none());
 }
+
+#[test]
+fn kittest_settings_update_preference_and_manual_check() {
+    let mut harness = harness_with(state_with_notes());
+    harness.run();
+    harness.get_by_label("Pengaturan").click();
+    harness.run();
+
+    assert!(harness.query_by_label("Pembaruan").is_some());
+    harness
+        .get_by_label("Cek versi baru saat aplikasi dibuka")
+        .click();
+    harness.run();
+    assert!(!harness.state().settings.update_check_enabled);
+    harness
+        .get_by_label("Cek versi baru saat aplikasi dibuka")
+        .click();
+    harness.run();
+    assert!(harness.state().settings.update_check_enabled);
+
+    harness.get_by_label("Periksa sekarang").click();
+    harness.run();
+    assert!(
+        harness.state().update_in_flight
+            || harness.state().update_status != chillnote::updater::UpdateStatus::Idle
+    );
+}
+
+#[test]
+fn kittest_update_badge_can_be_dismissed() {
+    use chillnote::updater::UpdateStatus;
+
+    let mut state = state_with_notes();
+    state.update_status = UpdateStatus::Available {
+        version: "v0.2.0".to_string(),
+        url: "https://github.com/amdkholil/chillnote/releases/tag/v0.2.0".to_string(),
+    };
+    state.update_badge_visible = true;
+    let mut harness = harness_with(state);
+    harness.run();
+
+    assert!(harness.query_by_label("Pembaruan v0.2.0").is_some());
+    harness.get_by_label("×").click();
+    harness.run();
+    assert!(!harness.state().update_badge_visible);
+    assert_eq!(
+        harness.state().settings.last_notified_version.as_deref(),
+        Some("v0.2.0")
+    );
+}

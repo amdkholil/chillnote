@@ -36,6 +36,7 @@ fn main() -> eframe::Result<()> {
         Box::new(move |cc| {
             let mut app = AppState::new(repo, Some(app_db_path.clone()));
             app.apply_theme(&cc.egui_ctx);
+            app.start();
             Ok(Box::new(app))
         }),
     )

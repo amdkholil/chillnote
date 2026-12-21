@@ -6,7 +6,21 @@ Semua perubahan penting dicatat di file ini. Format mengikuti
 
 ## [Unreleased]
 
-_Belum ada perubahan._
+### Added
+
+- Pengecekan versi rilis terbaru via GitHub Releases API (startup + manual), badge
+  pembaruan di header, kartu Pengaturan → Pembaruan, dan preferensi opt-out.
+- Modul `src/updater.rs` untuk parsing tag versi dan interpretasi payload rilis.
+
+### Changed
+
+- `SECURITY.md` dan `README.md` diperbarui untuk menjelaskan satu koneksi keluar
+  opsional ke endpoint rilis publik.
+
+### Verified
+
+- Pengecekan manual dengan koneksi gagal (proxy invalid) tidak memunculkan dialog
+  error; editor tetap responsif dan tidak ada panic pada binary rilis.
 
 ## [0.1.0] - 2026-12-18
 

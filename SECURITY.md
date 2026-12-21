@@ -27,8 +27,12 @@ kritis diprioritaskan; kami akan menginformasikan perkiraan waktu rilis bila per
 
 ChillNote adalah aplikasi **local-first**:
 
-- Tidak ada akun, server, telemetri, atau koneksi jaringan yang dibutuhkan untuk
-  penggunaan normal.
+- Tidak ada akun, server, atau telemetri. Penggunaan normal (menulis catatan) tidak
+  memerlukan jaringan.
+- Satu-satunya koneksi keluar opsional adalah pengecekan versi ke
+  `https://api.github.com/repos/amdkholil/chillnote/releases/latest`. Pengecekan
+  aktif secara default saat startup dan dapat dimatikan sepenuhnya di Pengaturan →
+  Pembaruan. Permintaan hanya berisi GET tanpa data catatan, pengaturan, atau identitas.
 - Catatan dan gambar disimpan di SQLite lokal
   (`~/.local/share/chillnote/chillnote.db`, bisa dioverride via `CHILLNOTE_DB`).
 - Tidak ada enkripsi at-rest. Siapa pun yang memiliki akses filesystem pengguna

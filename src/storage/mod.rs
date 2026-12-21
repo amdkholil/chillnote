@@ -254,6 +254,13 @@ fn load_settings_from(conn: &Connection) -> Result<Settings> {
             defaults.sidebar_width = Some(n.clamp(240.0, 480.0));
         }
     }
+    if let Some(v) = get_setting_raw(conn, "update_check_enabled")? {
+        defaults.update_check_enabled = v == "1" || v.eq_ignore_ascii_case("true");
+    }
+    if let Some(v) = get_setting_raw(conn, "last_update_check")? {
+        defaults.last_update_check = v.parse::<i64>().ok();
+    }
+    defaults.last_notified_version = get_setting_raw(conn, "last_notified_version")?;
     if let Some(v) = get_setting_raw(conn, "window_json")? {
         if let Ok(geom) = serde_json::from_str::<WindowGeometry>(&v) {
             defaults.window = Some(geom);
@@ -973,6 +980,21 @@ impl Repository {
         set_setting_raw(&tx, "pane_ratio", &settings.pane_ratio.to_string())?;
         if let Some(w) = settings.sidebar_width {
             set_setting_raw(&tx, "sidebar_width", &w.to_string())?;
+        }
+        set_setting_raw(
+            &tx,
+            "update_check_enabled",
+            if settings.update_check_enabled {
+                "1"
+            } else {
+                "0"
+            },
+        )?;
+        if let Some(ts) = settings.last_update_check {
+            set_setting_raw(&tx, "last_update_check", &ts.to_string())?;
+        }
+        if let Some(v) = &settings.last_notified_version {
+            set_setting_raw(&tx, "last_notified_version", v)?;
         }
         if let Some(geom) = &settings.window {
             set_setting_raw(&tx, "window_json", &serde_json::to_string(geom)?)?;

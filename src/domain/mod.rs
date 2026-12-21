@@ -167,6 +167,12 @@ pub struct Settings {
     pub pane_ratio: f32,
     /// Exact sidebar width in logical points, persisted across sessions.
     pub sidebar_width: Option<f32>,
+    /// Whether release checks run automatically on startup.
+    pub update_check_enabled: bool,
+    /// Unix timestamp of the last release check.
+    pub last_update_check: Option<i64>,
+    /// Latest version for which the user was already notified.
+    pub last_notified_version: Option<String>,
     pub window: Option<WindowGeometry>,
     pub last_rollover_date: Option<String>,
 }
@@ -185,6 +191,9 @@ impl Default for Settings {
             daily_template: DEFAULT_DAILY_TEMPLATE.to_string(),
             pane_ratio: 0.68,
             sidebar_width: None,
+            update_check_enabled: true,
+            last_update_check: None,
+            last_notified_version: None,
             window: None,
             last_rollover_date: None,
         }
