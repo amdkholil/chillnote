@@ -186,7 +186,9 @@ fn kittest_trash_empty_confirmation_modal() {
         Some(ConfirmAction::EmptyTrash)
     ));
 
-    harness.get_by_label("Kosongkan").click();
+    // Two buttons share this label (header + confirm dialog); click the last.
+    let nodes: Vec<_> = harness.query_all_by_label("Kosongkan sampah").collect();
+    nodes[nodes.len() - 1].click();
     harness.run();
     assert!(harness.state().confirm.is_none());
     assert!(harness.state().trash.is_empty());
@@ -436,4 +438,30 @@ fn kittest_update_badge_can_be_dismissed() {
         harness.state().settings.last_notified_version.as_deref(),
         Some("v0.2.0")
     );
+}
+
+#[test]
+fn kittest_language_switch_to_english() {
+    let mut harness = harness_with(state_with_notes());
+    harness.run();
+    harness.get_by_label("Pengaturan").click();
+    harness.run();
+
+    harness.get_by_label("English").click();
+    harness.run();
+
+    assert_eq!(harness.state().lang, chillnote::i18n::Language::English);
+    assert_eq!(harness.state().s.tab_notes, "Notes");
+    assert!(harness.query_all_by_label("Settings").next().is_some());
+    assert!(harness.query_all_by_label("Language").next().is_some());
+    assert_eq!(
+        harness.state().repo.load_settings().unwrap().language,
+        chillnote::i18n::Language::English
+    );
+
+    // Switch back to Indonesian.
+    harness.get_by_label("Indonesia").click();
+    harness.run();
+    assert_eq!(harness.state().lang, chillnote::i18n::Language::Indonesian);
+    assert!(harness.query_all_by_label("Pengaturan").next().is_some());
 }

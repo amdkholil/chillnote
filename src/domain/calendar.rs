@@ -2,6 +2,8 @@
 
 use chrono::{Datelike, NaiveDate};
 
+use crate::i18n::{Language, Strings};
+
 pub fn date_key(date: NaiveDate) -> String {
     date.format("%Y-%m-%d").to_string()
 }
@@ -66,40 +68,27 @@ pub fn month_grid(year: i32, month: u32) -> Vec<Option<NaiveDate>> {
     cells
 }
 
-pub fn month_label(year: i32, month: u32) -> String {
-    let names = [
-        "Januari",
-        "Februari",
-        "Maret",
-        "April",
-        "Mei",
-        "Juni",
-        "Juli",
-        "Agustus",
-        "September",
-        "Oktober",
-        "November",
-        "Desember",
-    ];
-    let name = names
+pub fn month_label(year: i32, month: u32, language: Language) -> String {
+    let strings = Strings::for_language(language);
+    let name = strings
+        .months
         .get(month.saturating_sub(1) as usize)
         .copied()
         .unwrap_or("");
     format!("{name} {year}")
 }
 
-pub fn long_date_label(date: NaiveDate) -> String {
-    let days = [
-        "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu",
-    ];
-    let day_name = days
+pub fn long_date_label(date: NaiveDate, language: Language) -> String {
+    let strings = Strings::for_language(language);
+    let day_name = strings
+        .weekdays
         .get(weekday_monday_index(date) as usize)
         .copied()
         .unwrap_or("");
     format!(
         "{day_name}, {} {}",
         date.day(),
-        month_label(date.year(), date.month())
+        month_label(date.year(), date.month(), language)
     )
 }
 

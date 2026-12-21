@@ -8,6 +8,7 @@ Semua perubahan penting dicatat di file ini. Format mengikuti
 
 ### Added
 
+- Dukungan bahasa Indonesia dan English; pengaturan Bahasa di halaman Pengaturan.
 - Pengecekan versi rilis terbaru via GitHub Releases API (startup + manual), badge
   pembaruan di header, kartu Pengaturan → Pembaruan, dan preferensi opt-out.
 - Modul `src/updater.rs` untuk parsing tag versi dan interpretasi payload rilis.

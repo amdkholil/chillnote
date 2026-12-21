@@ -254,6 +254,9 @@ fn load_settings_from(conn: &Connection) -> Result<Settings> {
             defaults.sidebar_width = Some(n.clamp(240.0, 480.0));
         }
     }
+    if let Some(v) = get_setting_raw(conn, "language")? {
+        defaults.language = crate::i18n::Language::parse(&v);
+    }
     if let Some(v) = get_setting_raw(conn, "update_check_enabled")? {
         defaults.update_check_enabled = v == "1" || v.eq_ignore_ascii_case("true");
     }
@@ -981,6 +984,7 @@ impl Repository {
         if let Some(w) = settings.sidebar_width {
             set_setting_raw(&tx, "sidebar_width", &w.to_string())?;
         }
+        set_setting_raw(&tx, "language", settings.language.as_str())?;
         set_setting_raw(
             &tx,
             "update_check_enabled",

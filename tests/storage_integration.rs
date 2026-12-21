@@ -504,6 +504,7 @@ fn settings_roundtrip_defaults_and_clamping() {
     assert!(defaults.update_check_enabled);
     assert_eq!(defaults.last_update_check, None);
     assert_eq!(defaults.last_notified_version, None);
+    assert_eq!(defaults.language, chillnote::i18n::Language::Indonesian);
 
     let mut s = defaults.clone();
     s.theme = ThemeMode::Light;
@@ -521,6 +522,7 @@ fn settings_roundtrip_defaults_and_clamping() {
     s.update_check_enabled = false;
     s.last_update_check = Some(1_790_000_000);
     s.last_notified_version = Some("0.2.0".to_string());
+    s.language = chillnote::i18n::Language::English;
     repo.save_settings(&s).unwrap();
     let loaded = repo.load_settings().unwrap();
     assert_eq!(loaded.theme, ThemeMode::Light);
@@ -532,6 +534,7 @@ fn settings_roundtrip_defaults_and_clamping() {
     assert!(!loaded.update_check_enabled);
     assert_eq!(loaded.last_update_check, Some(1_790_000_000));
     assert_eq!(loaded.last_notified_version.as_deref(), Some("0.2.0"));
+    assert_eq!(loaded.language, chillnote::i18n::Language::English);
     assert_eq!(Settings::clamp_font_size(1.0), 12.0);
     assert_eq!(Settings::clamp_font_size(100.0), 24.0);
 }

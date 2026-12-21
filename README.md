@@ -16,7 +16,7 @@ Dokumentasi tambahan: [CHANGELOG.md](CHANGELOG.md) · [SECURITY.md](SECURITY.md)
 - **Semua Tugas**: kumpulan checklist dari seluruh catatan aktif, toggle langsung, opsi tampilkan yang selesai.
 - **Sampah**: restore, hapus permanen dengan konfirmasi, kosongkan sampah; attachment yatim dibersihkan.
 - **Export/Import**: JSON berversi dengan gambar base64 (mode Gabung / Ganti semua), serta export ZIP Markdown + folder `attachments/`.
-- **Pengaturan**: tema Gelap/Terang, ukuran huruf editor 12–24 pt, template harian, referensi pintasan keyboard, ingat ukuran/posisi jendela, dan pengaturan pengecekan versi (otomatis/manual).
+- **Pengaturan**: tema Gelap/Terang, ukuran huruf editor 12–24 pt, **bahasa Indonesia/Inggris**, template harian, referensi pintasan keyboard, ingat ukuran/posisi jendela, dan pengaturan pengecekan versi (otomatis/manual).
 - **Pembaruan**: saat startup aplikasi mengecek rilis stabil terbaru melalui GitHub API; bila ada versi baru, badge ringan muncul di header dengan tombol membuka halaman rilis. Tidak ada unduhan/self-update otomatis. Pengecekan bisa dimatikan di Pengaturan → Pembaruan.
 - **Penyimpanan**: SQLite (WAL) di direktori data aplikasi; autosave debounce 500 ms + flush saat pindah catatan/mode atau menutup jendela.
 
@@ -183,6 +183,12 @@ cp chillnote.desktop ~/.local/share/applications/
 
 (Path `Exec=` dan `Icon=` di file tersebut bersifat absolut mengarah ke repositori ini; sesuaikan bila folder dipindah.)
 
+## Bahasa
+
+Aplikasi mendukung **Indonesia** (default) dan **English**. Pilih di
+**Pengaturan → Bahasa**. Seluruh teks UI, nama hari/bulan, tooltip, notifikasi,
+dan pesan dialog mengikuti pilihan ini dan tersimpan di pengaturan lokal.
+
 ## Struktur Kode
 
 ```text
@@ -191,6 +197,7 @@ src/
   app.rs             AppState, aksi/navigasi, autosave, worker, sidebar, jendela
   views.rs           seluruh tampilan egui (tema Swiss-modern, tenang)
   brand.rs           aset icon/logo yang di-embed + texture handle
+  i18n.rs            bahasa Indonesia/Inggris + semua string UI
   theme.rs           palet Gelap/Terang + format teks editor
   domain/            model, kalender, parser Markdown + ekstraksi derived data
   editor/            state editor, commands, layouter live-preview, overlay

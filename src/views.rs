@@ -41,6 +41,7 @@ fn panel_card(p: &Palette) -> Frame {
 
 pub fn top_bar(ui: &mut Ui, app: &mut AppState) {
     let p = app.palette;
+    let s = app.s;
     ui.horizontal_centered(|ui| {
         let mark = crate::brand::mark(ui.ctx());
         ui.add(
@@ -50,10 +51,10 @@ pub fn top_bar(ui: &mut Ui, app: &mut AppState) {
         );
         ui.add_space(14.0);
         let tabs = [
-            (AppMode::Notes, "Catatan"),
-            (AppMode::Daily, "Harian"),
-            (AppMode::Tasks, "Tugas"),
-            (AppMode::Trash, "Sampah"),
+            (AppMode::Notes, s.tab_notes),
+            (AppMode::Daily, s.tab_daily),
+            (AppMode::Tasks, s.tab_tasks),
+            (AppMode::Trash, s.tab_trash),
         ];
         let mut switch_to = None;
         for (mode, label) in tabs {
@@ -72,7 +73,7 @@ pub fn top_bar(ui: &mut Ui, app: &mut AppState) {
                             Button::new(RichText::new("×").size(13.0).color(p.text_muted))
                                 .frame(false),
                         )
-                        .on_hover_text("Abaikan pembaruan ini")
+                        .on_hover_text(s.update_ignore)
                         .clicked()
                     {
                         app.dismiss_update_badge();
@@ -81,7 +82,7 @@ pub fn top_bar(ui: &mut Ui, app: &mut AppState) {
                     if ui
                         .add(
                             Button::new(
-                                RichText::new(format!("Pembaruan {version}"))
+                                RichText::new(s.update_badge_fmt.replace("{v}", &version))
                                     .size(12.0)
                                     .color(p.accent),
                             )
@@ -89,7 +90,7 @@ pub fn top_bar(ui: &mut Ui, app: &mut AppState) {
                             .stroke(Stroke::new(1.0, p.border))
                             .corner_radius(CornerRadius::same(8)),
                         )
-                        .on_hover_text("Buka halaman rilis")
+                        .on_hover_text(s.update_open_release)
                         .clicked()
                     {
                         app.open_url(&url);
@@ -99,15 +100,18 @@ pub fn top_bar(ui: &mut Ui, app: &mut AppState) {
             }
 
             let settings_active = app.mode == AppMode::Settings;
-            if tab_button(ui, "Pengaturan", settings_active, &p).clicked() && !settings_active {
+            if tab_button(ui, s.tab_settings, settings_active, &p).clicked() && !settings_active {
                 switch_to = Some(AppMode::Settings);
             }
             ui.add_space(4.0);
-            let search_btn =
-                Button::new(RichText::new("Cari  Ctrl+K").size(13.0).color(p.text_muted))
-                    .fill(p.bg)
-                    .stroke(Stroke::new(1.0, p.border))
-                    .corner_radius(CornerRadius::same(8));
+            let search_btn = Button::new(
+                RichText::new(s.search_button)
+                    .size(13.0)
+                    .color(p.text_muted),
+            )
+            .fill(p.bg)
+            .stroke(Stroke::new(1.0, p.border))
+            .corner_radius(CornerRadius::same(8));
             if ui.add(search_btn).clicked() {
                 app.open_search();
             }
@@ -155,12 +159,18 @@ enum NoteSidebarAction {
 
 pub fn notes_sidebar(ui: &mut Ui, app: &mut AppState) {
     let p = app.palette;
+    let s = app.s;
     let mut actions: Vec<NoteSidebarAction> = Vec::new();
 
     ui.horizontal(|ui| {
-        ui.label(RichText::new("Catatan").size(17.0).strong().color(p.text));
+        ui.label(
+            RichText::new(s.notes_title)
+                .size(17.0)
+                .strong()
+                .color(p.text),
+        );
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            let add_btn = Button::new(RichText::new("+ Baru").size(13.0).color(Color32::WHITE))
+            let add_btn = Button::new(RichText::new(s.new_note).size(13.0).color(Color32::WHITE))
                 .fill(p.accent)
                 .stroke(Stroke::NONE)
                 .corner_radius(CornerRadius::same(8));
@@ -173,23 +183,23 @@ pub fn notes_sidebar(ui: &mut Ui, app: &mut AppState) {
 
     // Sort picker.
     ui.horizontal(|ui| {
-        ui.label(RichText::new("Urutkan").size(12.0).color(p.text_muted));
+        ui.label(RichText::new(s.sort_by).size(12.0).color(p.text_muted));
         let current = app.settings.sort_mode;
         ComboBox::from_id_salt("notes-sort")
             .selected_text(
                 RichText::new(match current {
-                    SortMode::Updated => "Diperbarui",
-                    SortMode::Created => "Dibuat",
-                    SortMode::Title => "Judul",
+                    SortMode::Updated => s.sort_updated,
+                    SortMode::Created => s.sort_created,
+                    SortMode::Title => s.sort_title,
                 })
                 .size(12.5),
             )
             .width(128.0)
             .show_ui(ui, |ui| {
                 for (mode, label) in [
-                    (SortMode::Updated, "Diperbarui"),
-                    (SortMode::Created, "Dibuat"),
-                    (SortMode::Title, "Judul"),
+                    (SortMode::Updated, s.sort_updated),
+                    (SortMode::Created, s.sort_created),
+                    (SortMode::Title, s.sort_title),
                 ] {
                     if ui
                         .selectable_label(current == mode, RichText::new(label).size(12.5))
@@ -206,7 +216,7 @@ pub fn notes_sidebar(ui: &mut Ui, app: &mut AppState) {
     if !app.tags.is_empty() {
         ui.add_space(4.0);
         ui.horizontal_wrapped(|ui| {
-            if chip_button(ui, "Semua", app.tag_filter.is_none(), &p).clicked()
+            if chip_button(ui, s.all, app.tag_filter.is_none(), &p).clicked()
                 && app.tag_filter.is_some()
             {
                 actions.push(NoteSidebarAction::Tag(None));
@@ -233,16 +243,16 @@ pub fn notes_sidebar(ui: &mut Ui, app: &mut AppState) {
         ui.vertical_centered(|ui| {
             ui.label(
                 RichText::new(if app.tag_filter.is_some() {
-                    "Tidak ada catatan dengan tag ini."
+                    s.no_notes_with_tag
                 } else {
-                    "Belum ada catatan."
+                    s.no_notes
                 })
                 .size(13.5)
                 .color(p.text_muted),
             );
             ui.add_space(6.0);
             ui.label(
-                RichText::new("Tekan Ctrl+N untuk mulai menulis.")
+                RichText::new(s.hint_new_note)
                     .size(12.0)
                     .color(p.text_muted),
             );
@@ -291,7 +301,7 @@ pub fn notes_sidebar(ui: &mut Ui, app: &mut AppState) {
                                 actions.push(NoteSidebarAction::Select(note.id.clone()));
                             }
                             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                                let pin_label = if note.pinned { "Lepas" } else { "Pin" };
+                                let pin_label = if note.pinned { s.unpin } else { s.pin };
                                 if ui
                                     .add(
                                         Button::new(
@@ -300,9 +310,9 @@ pub fn notes_sidebar(ui: &mut Ui, app: &mut AppState) {
                                         .frame(false),
                                     )
                                     .on_hover_text(if note.pinned {
-                                        "Lepas sematan"
+                                        s.unpin_tooltip
                                     } else {
-                                        "Sematkan di atas"
+                                        s.pin_tooltip
                                     })
                                     .clicked()
                                 {
@@ -347,11 +357,11 @@ pub fn notes_sidebar(ui: &mut Ui, app: &mut AppState) {
                                 if ui
                                     .add(
                                         Button::new(
-                                            RichText::new("Hapus").size(11.0).color(p.danger),
+                                            RichText::new(s.delete).size(11.0).color(p.danger),
                                         )
                                         .frame(false),
                                     )
-                                    .on_hover_text("Pindahkan ke sampah")
+                                    .on_hover_text(s.move_to_trash_tooltip)
                                     .clicked()
                                 {
                                     actions.push(NoteSidebarAction::Delete(note.id.clone()));
@@ -377,10 +387,10 @@ fn apply_note_actions(app: &mut AppState, actions: Vec<NoteSidebarAction>) {
                 } else {
                     let now = crate::domain::now_unix();
                     if let Err(e) = app.repo.trash_note(&id, now) {
-                        app.toast(format!("Gagal menghapus: {e}"), true);
+                        app.toast(app.s.toast_delete_fail.replace("{e}", &e.to_string()), true);
                     } else {
                         app.reload_notes();
-                        app.toast("Catatan dipindahkan ke sampah", false);
+                        app.toast(app.s.note_moved_to_trash, false);
                     }
                 }
             }
@@ -408,6 +418,7 @@ fn chip_button(ui: &mut Ui, label: &str, selected: bool, p: &Palette) -> egui::R
 
 pub fn daily_sidebar(ui: &mut Ui, app: &mut AppState) {
     let p = app.palette;
+    let s = app.s;
     let today = today_local();
     let today_key = crate::domain::calendar::date_key(today);
     let mut clicked_date: Option<chrono::NaiveDate> = None;
@@ -421,11 +432,11 @@ pub fn daily_sidebar(ui: &mut Ui, app: &mut AppState) {
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.horizontal(|ui| {
-                ui.label(RichText::new("Kalender").size(17.0).strong().color(p.text));
+                ui.label(RichText::new(s.calendar).size(17.0).strong().color(p.text));
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     if ui
                         .add(
-                            Button::new(RichText::new("Hari ini").size(12.0))
+                            Button::new(RichText::new(s.today).size(12.0))
                                 .fill(p.bg)
                                 .stroke(Stroke::new(1.0, p.border)),
                         )
@@ -462,10 +473,14 @@ pub fn daily_sidebar(ui: &mut Ui, app: &mut AppState) {
                                 ui.centered_and_justified(|ui| {
                                     ui.add(
                                         Label::new(
-                                            RichText::new(month_label(app.cal_year, app.cal_month))
-                                                .size(15.0)
-                                                .strong()
-                                                .color(p.text_strong),
+                                            RichText::new(month_label(
+                                                app.cal_year,
+                                                app.cal_month,
+                                                app.lang,
+                                            ))
+                                            .size(15.0)
+                                            .strong()
+                                            .color(p.text_strong),
                                         )
                                         .truncate(),
                                     );
@@ -483,10 +498,7 @@ pub fn daily_sidebar(ui: &mut Ui, app: &mut AppState) {
                         .clamp(24.0, 44.0);
                     ui.horizontal(|ui| {
                         ui.spacing_mut().item_spacing.x = 4.0;
-                        for (i, day) in ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"]
-                            .iter()
-                            .enumerate()
-                        {
+                        for (i, day) in s.weekdays.iter().enumerate() {
                             let (rect, _) =
                                 ui.allocate_exact_size(vec2(cell_w, 20.0), Sense::hover());
                             ui.painter().text(
@@ -594,10 +606,10 @@ pub fn daily_sidebar(ui: &mut Ui, app: &mut AppState) {
             ui.add_space(10.0);
             ui.horizontal_wrapped(|ui| {
                 ui.label(RichText::new("•").size(8.0).color(p.gold));
-                ui.label(RichText::new("ada catatan").size(11.5).color(p.text_muted));
+                ui.label(RichText::new(s.has_note).size(11.5).color(p.text_muted));
             });
             ui.label(
-                RichText::new(long_date_label(app.selected_date))
+                RichText::new(long_date_label(app.selected_date, app.lang))
                     .size(12.0)
                     .color(p.text_muted),
             );
@@ -634,24 +646,17 @@ fn nav_button(ui: &mut Ui, label: &str, p: &Palette) -> egui::Response {
 
 pub fn editor_pane(ui: &mut Ui, app: &mut AppState) {
     let p = app.palette;
+    let s = app.s;
     if app.editor.note_id.is_none() && app.draft_date.is_none() {
         ui.vertical_centered(|ui| {
             ui.add_space(ui.available_height() * 0.28);
-            ui.label(
-                RichText::new("Tidak ada catatan yang terbuka")
-                    .size(18.0)
-                    .color(p.text_muted),
-            );
+            ui.label(RichText::new(s.no_note_open).size(18.0).color(p.text_muted));
             ui.add_space(6.0);
-            ui.label(
-                RichText::new("Buat catatan baru dengan Ctrl+N atau tombol + Baru.")
-                    .size(13.0)
-                    .color(p.text_muted),
-            );
+            ui.label(RichText::new(s.no_note_hint).size(13.0).color(p.text_muted));
             ui.add_space(14.0);
             if ui
                 .add(
-                    Button::new(RichText::new("Buat catatan").color(Color32::WHITE))
+                    Button::new(RichText::new(s.create_note).color(Color32::WHITE))
                         .fill(p.accent)
                         .stroke(Stroke::NONE),
                 )
@@ -672,14 +677,15 @@ pub fn editor_pane(ui: &mut Ui, app: &mut AppState) {
             let date = app.selected_date;
             ui.vertical(|ui| {
                 ui.label(
-                    RichText::new(long_date_label(date))
+                    RichText::new(long_date_label(date, app.lang))
                         .size(22.0)
                         .strong()
                         .color(p.text_strong),
                 );
                 ui.label(
                     RichText::new(format!(
-                        "Catatan harian - {}",
+                        "{}{}",
+                        s.daily_prefix,
                         crate::domain::calendar::date_key(date)
                     ))
                     .size(11.5)
@@ -690,11 +696,11 @@ pub fn editor_pane(ui: &mut Ui, app: &mut AppState) {
                 if app.editor.note_id.is_some()
                     && ui
                         .add(
-                            Button::new(RichText::new("Hapus").size(12.0).color(p.danger))
+                            Button::new(RichText::new(s.delete).size(12.0).color(p.danger))
                                 .fill(p.card)
                                 .stroke(Stroke::new(1.0, p.border)),
                         )
-                        .on_hover_text("Pindahkan catatan harian ini ke sampah")
+                        .on_hover_text(s.delete_daily_tooltip)
                         .clicked()
                 {
                     app.delete_daily_note();
@@ -708,11 +714,7 @@ pub fn editor_pane(ui: &mut Ui, app: &mut AppState) {
                     .desired_width(ui.available_width())
                     .font(FontId::new(23.0, FontFamily::Proportional))
                     .text_color(p.text_strong)
-                    .hint_text(
-                        RichText::new("Judul catatan")
-                            .size(22.0)
-                            .color(p.text_muted),
-                    ),
+                    .hint_text(RichText::new(s.title_hint).size(22.0).color(p.text_muted)),
             );
             if resp.changed() {
                 app.set_title_from_field(title);
@@ -734,32 +736,20 @@ pub fn editor_pane(ui: &mut Ui, app: &mut AppState) {
     let mut block_style: Option<BlockStyle> = None;
     ui.horizontal_wrapped(|ui| {
         ui.spacing_mut().item_spacing = vec2(3.0, 3.0);
-        for (label, tip, mark, active) in [
-            ("B", "Tebal (Ctrl+B)", MarkKind::Bold, active_marks.bold),
+        for ((label, tip), mark, active) in [
+            (s.toolbar_marks[0], MarkKind::Bold, active_marks.bold),
+            (s.toolbar_marks[1], MarkKind::Italic, active_marks.italic),
             (
-                "I",
-                "Miring (Ctrl+I)",
-                MarkKind::Italic,
-                active_marks.italic,
-            ),
-            (
-                "U",
-                "Garis bawah (Ctrl+U)",
+                s.toolbar_marks[2],
                 MarkKind::Underline,
                 active_marks.underline,
             ),
             (
-                "S",
-                "Coret (Ctrl+Shift+X)",
+                s.toolbar_marks[3],
                 MarkKind::Strike,
                 active_marks.strikethrough,
             ),
-            (
-                "</>",
-                "Kode inline (Ctrl+E)",
-                MarkKind::Code,
-                active_marks.code,
-            ),
+            (s.toolbar_marks[4], MarkKind::Code, active_marks.code),
         ] {
             if tool_button(ui, label, &p, active)
                 .on_hover_text(tip)
@@ -771,14 +761,14 @@ pub fn editor_pane(ui: &mut Ui, app: &mut AppState) {
         ui.add_space(4.0);
         ui.separator();
         ui.add_space(4.0);
-        for (label, tip, style) in [
-            ("H1", "Judul 1", BlockStyle::H1),
-            ("H2", "Judul 2", BlockStyle::H2),
-            ("•", "Daftar butir", BlockStyle::Bullet),
-            ("1.", "Daftar bernomor", BlockStyle::Numbered),
-            ("[ ]", "Daftar tugas", BlockStyle::Task),
-            (">", "Kutipan", BlockStyle::Quote),
-            ("---", "Garis pemisah", BlockStyle::Rule),
+        for ((label, tip), style) in [
+            (s.toolbar_blocks[0], BlockStyle::H1),
+            (s.toolbar_blocks[1], BlockStyle::H2),
+            (s.toolbar_blocks[2], BlockStyle::Bullet),
+            (s.toolbar_blocks[3], BlockStyle::Numbered),
+            (s.toolbar_blocks[4], BlockStyle::Task),
+            (s.toolbar_blocks[5], BlockStyle::Quote),
+            (s.toolbar_blocks[6], BlockStyle::Rule),
         ] {
             if tool_button(ui, label, &p, false)
                 .on_hover_text(tip)
@@ -790,12 +780,12 @@ pub fn editor_pane(ui: &mut Ui, app: &mut AppState) {
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             if ui
                 .add(
-                    Button::new(RichText::new("Tempel Gambar").size(12.0).color(p.accent))
+                    Button::new(RichText::new(s.paste_image).size(12.0).color(p.accent))
                         .fill(p.accent_soft)
                         .stroke(Stroke::new(1.0, p.border))
                         .corner_radius(CornerRadius::same(6)),
                 )
-                .on_hover_text("Tempel gambar dari clipboard")
+                .on_hover_text(s.paste_image_hover)
                 .clicked()
             {
                 app.paste_image_from_clipboard(ui.ctx());
@@ -803,7 +793,9 @@ pub fn editor_pane(ui: &mut Ui, app: &mut AppState) {
             }
             ui.add_space(4.0);
 
-            let backlinks_label = format!("Tautan balik ({})", app.backlinks.len());
+            let backlinks_label = s
+                .backlinks_fmt
+                .replace("{n}", &app.backlinks.len().to_string());
             let selected = app.show_backlinks;
             let text = RichText::new(backlinks_label)
                 .size(12.0)
@@ -886,14 +878,14 @@ pub fn editor_pane(ui: &mut Ui, app: &mut AppState) {
             .show(ui, |ui| {
                 ui.set_min_width(ui.available_width());
                 ui.label(
-                    RichText::new("Ditautkan dari")
+                    RichText::new(s.linked_from)
                         .size(11.5)
                         .strong()
                         .color(p.text_muted),
                 );
                 if app.backlinks.is_empty() {
                     ui.label(
-                        RichText::new("Belum ada catatan lain yang menautkan ke catatan ini.")
+                        RichText::new(s.backlinks_empty)
                             .size(12.0)
                             .color(p.text_muted),
                     );
@@ -938,9 +930,9 @@ pub fn editor_pane(ui: &mut Ui, app: &mut AppState) {
             ui.label(RichText::new("•").size(9.0).color(p.gold));
             ui.label(
                 RichText::new(if app.pending_image_jobs > 0 {
-                    "Memproses gambar..."
+                    s.processing_image
                 } else {
-                    "Menyimpan..."
+                    s.saving
                 })
                 .size(12.0)
                 .color(p.text_muted),
@@ -949,24 +941,22 @@ pub fn editor_pane(ui: &mut Ui, app: &mut AppState) {
                 .request_repaint_after(std::time::Duration::from_millis(200));
         } else {
             ui.label(RichText::new("•").size(9.0).color(p.accent));
-            ui.label(RichText::new("Tersimpan").size(12.0).color(p.text_muted));
+            ui.label(RichText::new(s.saved).size(12.0).color(p.text_muted));
         }
         ui.add_space(10.0);
         if let Some(range) = &app.editor.selected_image {
             let _ = range;
             ui.label(
-                RichText::new(
-                    "Gambar dipilih - seret sudut untuk mengubah ukuran, Delete untuk menghapus",
-                )
-                .size(11.5)
-                .color(p.text_muted),
+                RichText::new(s.image_selected)
+                    .size(11.5)
+                    .color(p.text_muted),
             );
         }
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             let plain = parse_document(&app.editor.buffer).plain_text(&app.editor.buffer);
             let words = plain.split_whitespace().count();
             ui.label(
-                RichText::new(format!("{words} kata"))
+                RichText::new(s.word_count_fmt.replace("{n}", &words.to_string()))
                     .size(11.5)
                     .color(p.text_muted),
             );
@@ -991,19 +981,20 @@ fn tool_button(ui: &mut Ui, label: &str, p: &Palette, active: bool) -> egui::Res
 
 pub fn tasks_view(ui: &mut Ui, app: &mut AppState) {
     let p = app.palette;
+    let s = app.s;
     let mut toggled: Option<TaskEntry> = None;
     let mut open_source: Option<TaskEntry> = None;
 
     ui.horizontal(|ui| {
         ui.label(
-            RichText::new("Semua Tugas")
+            RichText::new(s.all_tasks)
                 .size(21.0)
                 .strong()
                 .color(p.text_strong),
         );
         let open_count = app.tasks.iter().filter(|t| !t.checked).count();
         ui.label(
-            RichText::new(format!("{open_count} terbuka"))
+            RichText::new(s.open_count_fmt.replace("{n}", &open_count.to_string()))
                 .size(12.5)
                 .color(p.text_muted),
         );
@@ -1012,7 +1003,7 @@ pub fn tasks_view(ui: &mut Ui, app: &mut AppState) {
             if ui
                 .checkbox(
                     &mut show_completed,
-                    RichText::new("Tampilkan selesai").size(12.5),
+                    RichText::new(s.show_completed).size(12.5),
                 )
                 .changed()
             {
@@ -1022,7 +1013,7 @@ pub fn tasks_view(ui: &mut Ui, app: &mut AppState) {
     });
     ui.add_space(4.0);
     ui.label(
-        RichText::new("Checklist dari seluruh catatan dan catatan harian aktif.")
+        RichText::new(s.tasks_subtitle)
             .size(12.5)
             .color(p.text_muted),
     );
@@ -1039,7 +1030,7 @@ pub fn tasks_view(ui: &mut Ui, app: &mut AppState) {
         ui.add_space(40.0);
         ui.vertical_centered(|ui| {
             ui.label(
-                RichText::new("Tidak ada tugas terbuka. Nikmati harimu.")
+                RichText::new(s.no_open_tasks)
                     .size(14.0)
                     .color(p.text_muted),
             );
@@ -1059,7 +1050,7 @@ pub fn tasks_view(ui: &mut Ui, app: &mut AppState) {
                     ui.add_space(8.0);
                     ui.horizontal(|ui| {
                         let source_label = if task.kind == NoteKind::Daily {
-                            format!("Harian - {}", task.note_title)
+                            format!("{}{}", s.daily_prefix, task.note_title)
                         } else {
                             task.note_title.clone()
                         };
@@ -1073,7 +1064,7 @@ pub fn tasks_view(ui: &mut Ui, app: &mut AppState) {
                                 )
                                 .frame(false),
                             )
-                            .on_hover_text("Buka catatan sumber")
+                            .on_hover_text(s.open_source)
                             .clicked()
                         {
                             open_source = Some(task.clone());
@@ -1118,16 +1109,17 @@ pub fn tasks_view(ui: &mut Ui, app: &mut AppState) {
 
 pub fn trash_view(ui: &mut Ui, app: &mut AppState) {
     let p = app.palette;
+    let s = app.s;
     ui.horizontal(|ui| {
         ui.label(
-            RichText::new("Sampah")
+            RichText::new(s.trash)
                 .size(21.0)
                 .strong()
                 .color(p.text_strong),
         );
         let count = app.trash.len();
         ui.label(
-            RichText::new(format!("{count} catatan"))
+            RichText::new(s.trash_count_fmt.replace("{n}", &count.to_string()))
                 .size(12.5)
                 .color(p.text_muted),
         );
@@ -1135,7 +1127,7 @@ pub fn trash_view(ui: &mut Ui, app: &mut AppState) {
             if ui
                 .add_enabled(
                     !app.trash.is_empty(),
-                    Button::new(RichText::new("Kosongkan sampah").size(12.5).color(p.danger))
+                    Button::new(RichText::new(s.empty_trash).size(12.5).color(p.danger))
                         .fill(p.card)
                         .stroke(Stroke::new(1.0, p.border)),
                 )
@@ -1147,7 +1139,7 @@ pub fn trash_view(ui: &mut Ui, app: &mut AppState) {
     });
     ui.add_space(4.0);
     ui.label(
-        RichText::new("Catatan di sampah tidak muncul dalam pencarian, tag, atau daftar tugas.")
+        RichText::new(s.trash_subtitle)
             .size(12.5)
             .color(p.text_muted),
     );
@@ -1156,11 +1148,7 @@ pub fn trash_view(ui: &mut Ui, app: &mut AppState) {
     if app.trash.is_empty() {
         ui.add_space(36.0);
         ui.vertical_centered(|ui| {
-            ui.label(
-                RichText::new("Sampah kosong.")
-                    .size(14.0)
-                    .color(p.text_muted),
-            );
+            ui.label(RichText::new(s.trash_empty).size(14.0).color(p.text_muted));
         });
         return;
     }
@@ -1185,7 +1173,8 @@ pub fn trash_view(ui: &mut Ui, app: &mut AppState) {
                             ui.vertical(|ui| {
                                 let title = if note.kind == NoteKind::Daily {
                                     format!(
-                                        "Harian - {}",
+                                        "{}{}",
+                                        s.daily_prefix,
                                         note.daily_date.clone().unwrap_or_default()
                                     )
                                 } else {
@@ -1198,9 +1187,9 @@ pub fn trash_view(ui: &mut Ui, app: &mut AppState) {
                                         .color(p.text_strong),
                                 );
                                 ui.label(
-                                    RichText::new(format!(
-                                        "Dihapus {}",
-                                        note.deleted_at.map(fmt_timestamp).unwrap_or_default()
+                                    RichText::new(s.deleted_at_fmt.replace(
+                                        "{t}",
+                                        &note.deleted_at.map(fmt_timestamp).unwrap_or_default(),
                                     ))
                                     .size(11.5)
                                     .color(p.text_muted),
@@ -1210,7 +1199,7 @@ pub fn trash_view(ui: &mut Ui, app: &mut AppState) {
                                 if ui
                                     .add(
                                         Button::new(
-                                            RichText::new("Hapus permanen")
+                                            RichText::new(s.permanent_delete)
                                                 .size(12.0)
                                                 .color(p.danger),
                                         )
@@ -1224,7 +1213,7 @@ pub fn trash_view(ui: &mut Ui, app: &mut AppState) {
                                 if ui
                                     .add(
                                         Button::new(
-                                            RichText::new("Pulihkan").size(12.0).color(p.accent),
+                                            RichText::new(s.restore).size(12.0).color(p.accent),
                                         )
                                         .fill(p.accent_soft)
                                         .stroke(Stroke::new(1.0, p.border)),
@@ -1252,8 +1241,9 @@ pub fn trash_view(ui: &mut Ui, app: &mut AppState) {
 
 pub fn settings_view(ui: &mut Ui, app: &mut AppState) {
     let p = app.palette;
+    let s = app.s;
     ui.label(
-        RichText::new("Pengaturan")
+        RichText::new(s.settings_title)
             .size(21.0)
             .strong()
             .color(p.text_strong),
@@ -1269,19 +1259,19 @@ pub fn settings_view(ui: &mut Ui, app: &mut AppState) {
             panel_card(&p).show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 ui.label(
-                    RichText::new("Tampilan")
+                    RichText::new(s.appearance)
                         .size(14.5)
                         .strong()
                         .color(p.text_strong),
                 );
                 ui.add_space(6.0);
                 ui.horizontal(|ui| {
-                    ui.label(RichText::new("Tema").size(13.0).color(p.text_muted));
+                    ui.label(RichText::new(s.theme).size(13.0).color(p.text_muted));
                     let mut theme = app.settings.theme;
                     if ui
                         .selectable_label(
                             theme == ThemeMode::Dark,
-                            RichText::new("Gelap").size(13.0),
+                            RichText::new(s.dark).size(13.0),
                         )
                         .clicked()
                     {
@@ -1290,7 +1280,7 @@ pub fn settings_view(ui: &mut Ui, app: &mut AppState) {
                     if ui
                         .selectable_label(
                             theme == ThemeMode::Light,
-                            RichText::new("Terang").size(13.0),
+                            RichText::new(s.light).size(13.0),
                         )
                         .clicked()
                     {
@@ -1302,11 +1292,7 @@ pub fn settings_view(ui: &mut Ui, app: &mut AppState) {
                 });
                 ui.add_space(4.0);
                 ui.horizontal(|ui| {
-                    ui.label(
-                        RichText::new("Ukuran huruf editor")
-                            .size(13.0)
-                            .color(p.text_muted),
-                    );
+                    ui.label(RichText::new(s.font_size).size(13.0).color(p.text_muted));
                     let mut size = app.settings.clamped_font_size();
                     if ui
                         .add(
@@ -1319,13 +1305,37 @@ pub fn settings_view(ui: &mut Ui, app: &mut AppState) {
                         app.set_font_size(size);
                     }
                 });
+                ui.add_space(4.0);
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new(s.language).size(13.0).color(p.text_muted));
+                    if ui
+                        .selectable_label(
+                            app.lang == crate::i18n::Language::Indonesian,
+                            RichText::new(s.language_indonesian).size(13.0),
+                        )
+                        .clicked()
+                        && app.lang != crate::i18n::Language::Indonesian
+                    {
+                        app.set_language(crate::i18n::Language::Indonesian);
+                    }
+                    if ui
+                        .selectable_label(
+                            app.lang == crate::i18n::Language::English,
+                            RichText::new(s.language_english).size(13.0),
+                        )
+                        .clicked()
+                        && app.lang != crate::i18n::Language::English
+                    {
+                        app.set_language(crate::i18n::Language::English);
+                    }
+                });
             });
 
             ui.add_space(10.0);
             panel_card(&p).show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 ui.label(
-                    RichText::new("Pembaruan")
+                    RichText::new(s.updates)
                         .size(14.5)
                         .strong()
                         .color(p.text_strong),
@@ -1334,32 +1344,25 @@ pub fn settings_view(ui: &mut Ui, app: &mut AppState) {
 
                 let mut enabled = app.settings.update_check_enabled;
                 if ui
-                    .checkbox(
-                        &mut enabled,
-                        RichText::new("Cek versi baru saat aplikasi dibuka").size(13.0),
-                    )
+                    .checkbox(&mut enabled, RichText::new(s.update_auto).size(13.0))
                     .changed()
                 {
                     app.set_update_check_enabled(enabled);
                 }
 
                 let status_text = match &app.update_status {
-                    crate::updater::UpdateStatus::Idle => "Belum pernah dicek.".to_string(),
-                    crate::updater::UpdateStatus::Checking => "Memeriksa...".to_string(),
-                    crate::updater::UpdateStatus::UpToDate => {
-                        "Versi Anda sudah terbaru.".to_string()
-                    }
+                    crate::updater::UpdateStatus::Idle => s.update_never.to_string(),
+                    crate::updater::UpdateStatus::Checking => s.checking.to_string(),
+                    crate::updater::UpdateStatus::UpToDate => s.update_uptodate.to_string(),
                     crate::updater::UpdateStatus::Available { version, .. } => {
-                        format!("Versi baru tersedia: {version}")
+                        s.update_available_fmt.replace("{v}", version)
                     }
-                    crate::updater::UpdateStatus::Failed => {
-                        "Pengecekan gagal (perangkat mungkin offline).".to_string()
-                    }
+                    crate::updater::UpdateStatus::Failed => s.update_failed.to_string(),
                 };
                 ui.label(RichText::new(status_text).size(12.5).color(p.text_muted));
                 if let Some(ts) = app.settings.last_update_check {
                     ui.label(
-                        RichText::new(format!("Terakhir dicek {}", fmt_timestamp(ts)))
+                        RichText::new(s.update_last_checked_fmt.replace("{t}", &fmt_timestamp(ts)))
                             .size(11.5)
                             .color(p.text_muted),
                     );
@@ -1370,11 +1373,11 @@ pub fn settings_view(ui: &mut Ui, app: &mut AppState) {
                     if ui
                         .add_enabled(
                             !app.update_in_flight,
-                            Button::new("Periksa sekarang")
+                            Button::new(s.update_check_now)
                                 .fill(p.bg)
                                 .stroke(Stroke::new(1.0, p.border)),
                         )
-                        .on_hover_text("Cek rilis terbaru di GitHub")
+                        .on_hover_text(s.update_check_hover)
                         .clicked()
                     {
                         app.check_for_updates();
@@ -1384,7 +1387,7 @@ pub fn settings_view(ui: &mut Ui, app: &mut AppState) {
                         let url = url.clone();
                         if ui
                             .add(
-                                Button::new(RichText::new("Buka halaman rilis").color(p.accent))
+                                Button::new(RichText::new(s.update_open_release).color(p.accent))
                                     .fill(p.accent_soft)
                                     .stroke(Stroke::new(1.0, p.border)),
                             )
@@ -1400,13 +1403,13 @@ pub fn settings_view(ui: &mut Ui, app: &mut AppState) {
             panel_card(&p).show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 ui.label(
-                    RichText::new("Jurnal Harian")
+                    RichText::new(s.daily_journal)
                         .size(14.5)
                         .strong()
                         .color(p.text_strong),
                 );
                 ui.label(
-                    RichText::new("Gunakan {{date}} untuk tanggal (YYYY-MM-DD).")
+                    RichText::new(s.template_hint)
                         .size(12.0)
                         .color(p.text_muted),
                 );
@@ -1434,19 +1437,13 @@ pub fn settings_view(ui: &mut Ui, app: &mut AppState) {
             panel_card(&p).show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 ui.label(
-                    RichText::new("Ekspor & Impor")
+                    RichText::new(s.export_import)
                         .size(14.5)
                         .strong()
                         .color(p.text_strong),
                 );
                 ui.add_space(2.0);
-                ui.label(
-                    RichText::new(
-                        "Bundle JSON berisi catatan aktif, catatan harian, dan gambar (base64).",
-                    )
-                    .size(12.0)
-                    .color(p.text_muted),
-                );
+                ui.label(RichText::new(s.bundle_hint).size(12.0).color(p.text_muted));
                 ui.add_space(6.0);
                 if app.busy() {
                     ui.horizontal(|ui| {
@@ -1455,7 +1452,7 @@ pub fn settings_view(ui: &mut Ui, app: &mut AppState) {
                             RichText::new(
                                 app.job_progress
                                     .clone()
-                                    .unwrap_or_else(|| "Memproses...".into()),
+                                    .unwrap_or_else(|| s.processing_image.into()),
                             )
                             .size(12.5)
                             .color(p.text_muted),
@@ -1470,7 +1467,7 @@ pub fn settings_view(ui: &mut Ui, app: &mut AppState) {
 
                 ui.horizontal_wrapped(|ui| {
                     if ui
-                        .add_enabled(enabled, Button::new("Ekspor JSON"))
+                        .add_enabled(enabled, Button::new(s.export_json))
                         .clicked()
                     {
                         if let Some(path) = rfd::FileDialog::new()
@@ -1482,7 +1479,7 @@ pub fn settings_view(ui: &mut Ui, app: &mut AppState) {
                         }
                     }
                     if ui
-                        .add_enabled(enabled, Button::new("Ekspor Markdown (.zip)"))
+                        .add_enabled(enabled, Button::new(s.export_markdown))
                         .clicked()
                     {
                         if let Some(path) = rfd::FileDialog::new()
@@ -1494,7 +1491,7 @@ pub fn settings_view(ui: &mut Ui, app: &mut AppState) {
                         }
                     }
                     if ui
-                        .add_enabled(enabled, Button::new("Impor (Gabung)"))
+                        .add_enabled(enabled, Button::new(s.import_merge))
                         .clicked()
                     {
                         if let Some(path) = rfd::FileDialog::new()
@@ -1505,7 +1502,7 @@ pub fn settings_view(ui: &mut Ui, app: &mut AppState) {
                         }
                     }
                     if ui
-                        .add_enabled(enabled, Button::new("Impor (Ganti semua)"))
+                        .add_enabled(enabled, Button::new(s.import_replace))
                         .clicked()
                     {
                         if let Some(path) = rfd::FileDialog::new()
@@ -1535,25 +1532,13 @@ pub fn settings_view(ui: &mut Ui, app: &mut AppState) {
             panel_card(&p).show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 ui.label(
-                    RichText::new("Pintasan Keyboard")
+                    RichText::new(s.shortcuts)
                         .size(14.5)
                         .strong()
                         .color(p.text_strong),
                 );
                 ui.add_space(4.0);
-                for (keys, action) in [
-                    ("Ctrl+N", "Catatan baru"),
-                    ("Ctrl+K", "Cari catatan"),
-                    ("Ctrl+1 / Ctrl+2", "Mode Catatan / Harian"),
-                    ("Ctrl+S", "Simpan sekarang"),
-                    ("Ctrl+B / I / U / E", "Tebal / miring / garis bawah / kode"),
-                    ("Ctrl+Shift+X", "Coret"),
-                    ("Ctrl+Z / Ctrl+Shift+Z", "Urungkan / ulangi"),
-                    ("Enter", "Lanjutkan daftar / baris baru"),
-                    ("Tab / Shift+Tab", "Indentasi / outdentasi daftar"),
-                    ("Ctrl+V", "Tempel gambar atau teks"),
-                    ("Esc", "Tutup pencarian/dialog"),
-                ] {
+                for (keys, action) in s.shortcut_rows {
                     ui.horizontal(|ui| {
                         ui.add_sized(
                             [190.0, 20.0],
@@ -1568,7 +1553,7 @@ pub fn settings_view(ui: &mut Ui, app: &mut AppState) {
             panel_card(&p).show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 ui.label(
-                    RichText::new("Lokasi Data")
+                    RichText::new(s.data_location)
                         .size(14.5)
                         .strong()
                         .color(p.text_strong),
@@ -1578,7 +1563,7 @@ pub fn settings_view(ui: &mut Ui, app: &mut AppState) {
                     .db_path
                     .as_ref()
                     .map(|p| p.display().to_string())
-                    .unwrap_or_else(|| "(database di memori)".to_string());
+                    .unwrap_or_else(|| s.in_memory.to_string());
                 ui.label(RichText::new(path).size(12.0).color(p.text_muted));
             });
             ui.add_space(16.0);
@@ -1598,6 +1583,7 @@ pub fn overlays(ctx: &Context, app: &mut AppState) {
 
 fn search_overlay(ctx: &Context, app: &mut AppState) {
     let p = app.palette;
+    let strings = app.s;
 
     let mut navigate: i32 = 0;
     let mut open_selected = false;
@@ -1646,7 +1632,7 @@ fn search_overlay(ctx: &Context, app: &mut AppState) {
             ui.set_width(610.0);
             ui.horizontal(|ui| {
                 ui.label(
-                    RichText::new("Cari")
+                    RichText::new(strings.search)
                         .size(13.0)
                         .strong()
                         .color(p.text_muted),
@@ -1657,7 +1643,7 @@ fn search_overlay(ctx: &Context, app: &mut AppState) {
                         .desired_width(ui.available_width())
                         .font(FontId::new(17.0, FontFamily::Proportional))
                         .text_color(p.text_strong)
-                        .hint_text("Cari judul atau isi catatan..."),
+                        .hint_text(strings.search_hint),
                 );
                 if app.search_focus_pending {
                     resp.request_focus();
@@ -1674,9 +1660,9 @@ fn search_overlay(ctx: &Context, app: &mut AppState) {
                 ui.vertical_centered(|ui| {
                     ui.label(
                         RichText::new(if app.search_query.trim().is_empty() {
-                            "Belum ada catatan."
+                            strings.search_empty
                         } else {
-                            "Tidak ada hasil untuk pencarian ini."
+                            strings.no_results
                         })
                         .size(13.5)
                         .color(p.text_muted),
@@ -1710,9 +1696,13 @@ fn search_overlay(ctx: &Context, app: &mut AppState) {
                                                 .color(p.text_strong),
                                         );
                                         let badge = match (&hit.kind, &hit.daily_date) {
-                                            (NoteKind::Daily, Some(d)) => format!("Harian - {d}"),
-                                            (NoteKind::Daily, None) => "Harian".to_string(),
-                                            _ => "Catatan".to_string(),
+                                            (NoteKind::Daily, Some(d)) => {
+                                                strings.badge_daily_fmt.replace("{d}", d)
+                                            }
+                                            (NoteKind::Daily, None) => {
+                                                strings.badge_daily.to_string()
+                                            }
+                                            _ => strings.badge_note.to_string(),
                                         };
                                         ui.label(
                                             RichText::new(badge)
@@ -1745,7 +1735,7 @@ fn search_overlay(ctx: &Context, app: &mut AppState) {
             ui.separator();
             ui.horizontal(|ui| {
                 ui.label(
-                    RichText::new("Panah atas/bawah pilih | Enter buka | Esc tutup")
+                    RichText::new(strings.search_nav_hint)
                         .size(11.5)
                         .color(p.text_muted),
                 );
@@ -1771,36 +1761,37 @@ fn confirm_modal(ctx: &Context, app: &mut AppState) {
         return;
     };
     let p = app.palette;
+    let s = app.s;
     let (title, body, confirm_label, destructive) = match &action {
         ConfirmAction::PermanentDelete(_) => (
-            "Hapus permanen catatan?",
-            "Catatan ini akan dihapus selamanya beserta gambar yang tidak dipakai catatan lain. Tindakan ini tidak dapat dibatalkan.",
-            "Hapus permanen",
+            s.confirm_delete,
+            s.confirm_delete_msg,
+            s.permanent_delete,
             true,
         ),
         ConfirmAction::EmptyTrash => (
-            "Kosongkan sampah?",
-            "Semua catatan di sampah akan dihapus permanen. Tindakan ini tidak dapat dibatalkan.",
-            "Kosongkan",
+            s.confirm_empty_trash,
+            s.confirm_empty_trash_msg,
+            s.empty_trash,
             true,
         ),
         ConfirmAction::ReplaceImport(_) => (
-            "Ganti semua data?",
-            "Seluruh catatan, catatan harian, sampah, dan lampiran saat ini akan dihapus lalu diganti dengan isi file cadangan. Pengaturan tidak berubah.",
-            "Ganti semua",
+            s.confirm_replace,
+            s.confirm_replace_msg,
+            s.import_replace,
             true,
         ),
         ConfirmAction::CreateWikiNote(_title) => (
-            "Buat catatan baru?",
-            "Belum ada catatan aktif dengan judul tersebut. Buat catatan baru sekarang?",
-            "Buat catatan",
+            s.confirm_new_note,
+            s.confirm_new_note_msg,
+            s.create_note,
             false,
         ),
     };
     let mut cancelled = false;
     let mut confirmed = false;
     let body = if let ConfirmAction::CreateWikiNote(title) = &action {
-        format!("Belum ada catatan aktif berjudul \"{title}\". Buat catatan baru sekarang?")
+        s.confirm_new_note_named_fmt.replace("{title}", title)
     } else {
         body.to_string()
     };
@@ -1848,7 +1839,7 @@ fn confirm_modal(ctx: &Context, app: &mut AppState) {
                 }
                 if ui
                     .add(
-                        Button::new(RichText::new("Batal").size(13.0))
+                        Button::new(RichText::new(s.cancel).size(13.0))
                             .fill(p.bg)
                             .stroke(Stroke::new(1.0, p.border)),
                     )

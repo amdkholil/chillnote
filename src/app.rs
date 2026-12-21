@@ -15,6 +15,7 @@ use crate::domain::{
     now_unix, Note, NoteKind, SearchHit, Settings, SortMode, TaskEntry, ThemeMode, WindowGeometry,
 };
 use crate::editor::{EditorState, ImageTextures};
+use crate::i18n::{Language, Strings};
 use crate::storage::export::{ImportMode, ImportSummary};
 use crate::storage::images::{self, ProcessedImage};
 use crate::storage::Repository;
@@ -63,6 +64,8 @@ pub struct AppState {
     pub db_path: Option<PathBuf>,
     pub settings: Settings,
     pub palette: Palette,
+    pub lang: Language,
+    pub s: Strings,
     pub mode: AppMode,
     pub editor: EditorState,
     pub textures: ImageTextures,
@@ -169,6 +172,8 @@ impl AppState {
             repo,
             db_path,
             palette: palette(settings.theme),
+            lang: settings.language,
+            s: Strings::for_language(settings.language),
             settings,
             mode: AppMode::Notes,
             editor: EditorState::new(),
@@ -260,6 +265,13 @@ impl AppState {
         });
     }
 
+    pub fn set_language(&mut self, language: Language) {
+        self.lang = language;
+        self.s = Strings::for_language(language);
+        self.settings.language = language;
+        self.save_settings_now();
+    }
+
     pub fn set_update_check_enabled(&mut self, enabled: bool) {
         self.settings.update_check_enabled = enabled;
         self.save_settings_now();
@@ -290,7 +302,10 @@ impl AppState {
 
     pub fn save_settings_now(&mut self) {
         if let Err(e) = self.repo.save_settings(&self.settings) {
-            self.toast(format!("Gagal menyimpan pengaturan: {e}"), true);
+            self.toast(
+                self.s.toast_settings_fail.replace("{e}", &e.to_string()),
+                true,
+            );
         }
     }
 
@@ -399,9 +414,12 @@ impl AppState {
                 self.reload_notes();
                 self.load_note_into_editor(&note);
                 self.title_edit.clear();
-                self.toast("Catatan baru dibuat", false);
+                self.toast(self.s.toast_note_created, false);
             }
-            Err(e) => self.toast(format!("Gagal membuat catatan: {e}"), true),
+            Err(e) => self.toast(
+                self.s.toast_create_fail.replace("{e}", &e.to_string()),
+                true,
+            ),
         }
     }
 
@@ -430,7 +448,7 @@ impl AppState {
                     }
                 }
                 Err(e) => {
-                    self.toast(format!("Gagal menyimpan catatan: {e}"), true);
+                    self.toast(self.s.toast_save_fail.replace("{e}", &e.to_string()), true);
                 }
             }
         } else if let Some(date) = self.draft_date.clone() {
@@ -453,7 +471,10 @@ impl AppState {
                         self.reload_marks();
                         self.reload_backlinks();
                     }
-                    Err(e) => self.toast(format!("Gagal menyimpan catatan harian: {e}"), true),
+                    Err(e) => self.toast(
+                        self.s.toast_daily_save_fail.replace("{e}", &e.to_string()),
+                        true,
+                    ),
                 }
             } else {
                 self.editor.dirty = false;
@@ -474,7 +495,7 @@ impl AppState {
         }
         let now = now_unix();
         if let Err(e) = self.repo.trash_note(&id, now) {
-            self.toast(format!("Gagal memindahkan ke sampah: {e}"), true);
+            self.toast(self.s.toast_trash_fail.replace("{e}", &e.to_string()), true);
             return;
         }
         self.selected_note_id = None;
@@ -490,7 +511,7 @@ impl AppState {
             self.selected_note_id = Some(first.id.clone());
             self.load_note_into_editor(&first);
         }
-        self.toast("Catatan dipindahkan ke sampah", false);
+        self.toast(self.s.note_moved_to_trash, false);
     }
 
     pub fn delete_daily_note(&mut self) {
@@ -500,7 +521,7 @@ impl AppState {
         self.flush_current_note();
         let now = now_unix();
         if let Err(e) = self.repo.trash_note(&id, now) {
-            self.toast(format!("Gagal memindahkan ke sampah: {e}"), true);
+            self.toast(self.s.toast_trash_fail.replace("{e}", &e.to_string()), true);
             return;
         }
         self.editor.close();
@@ -508,7 +529,7 @@ impl AppState {
         self.reload_marks();
         // Reopen the date (will be an empty draft).
         self.open_date(self.selected_date, false);
-        self.toast("Catatan harian dipindahkan ke sampah", false);
+        self.toast(self.s.toast_daily_trashed, false);
     }
 
     pub fn toggle_pin(&mut self, id: &str) {
@@ -517,7 +538,7 @@ impl AppState {
         };
         let now = now_unix();
         if let Err(e) = self.repo.set_pin(id, !note.pinned, now) {
-            self.toast(format!("Gagal mengubah pin: {e}"), true);
+            self.toast(self.s.toast_pin_fail.replace("{e}", &e.to_string()), true);
             return;
         }
         self.reload_notes();
@@ -534,7 +555,7 @@ impl AppState {
         }
         let now = now_unix();
         if let Err(e) = self.repo.set_note_title(&id, &new_title, true, now) {
-            self.toast(format!("Gagal menyimpan judul: {e}"), true);
+            self.toast(self.s.toast_title_fail.replace("{e}", &e.to_string()), true);
         } else {
             self.reload_notes();
         }
@@ -602,10 +623,13 @@ impl AppState {
             match self.repo.rollover_tasks(&today, now_unix()) {
                 Ok(true) => {
                     self.reload_marks();
-                    self.toast("Tugas belum selesai dipindahkan ke hari ini", false);
+                    self.toast(self.s.toast_rollover, false);
                 }
                 Ok(false) => {}
-                Err(e) => self.toast(format!("Gagal memindahkan tugas: {e}"), true),
+                Err(e) => self.toast(
+                    self.s.toast_rollover_fail.replace("{e}", &e.to_string()),
+                    true,
+                ),
             }
         }
         match self.repo.get_active_daily(&key) {
@@ -623,7 +647,10 @@ impl AppState {
                 self.backlinks.clear();
                 self.focus_editor_pending = true;
             }
-            Err(e) => self.toast(format!("Gagal membuka catatan harian: {e}"), true),
+            Err(e) => self.toast(
+                self.s.toast_daily_open_fail.replace("{e}", &e.to_string()),
+                true,
+            ),
         }
     }
 
@@ -742,7 +769,7 @@ impl AppState {
             .repo
             .toggle_task(&task.note_id, task.checkbox_byte, now_unix())
         {
-            self.toast(format!("Gagal memperbarui tugas: {e}"), true);
+            self.toast(self.s.toast_task_fail.replace("{e}", &e.to_string()), true);
             return;
         }
         self.reload_tasks();
@@ -766,9 +793,12 @@ impl AppState {
                 self.reload_trash();
                 self.reload_notes();
                 self.reload_marks();
-                self.toast("Catatan dipulihkan", false);
+                self.toast(self.s.toast_restored, false);
             }
-            Err(e) => self.toast(format!("Gagal memulihkan: {e}"), true),
+            Err(e) => self.toast(
+                self.s.toast_restore_fail.replace("{e}", &e.to_string()),
+                true,
+            ),
         }
     }
 
@@ -776,9 +806,12 @@ impl AppState {
         match self.repo.permanent_delete(id) {
             Ok(_) => {
                 self.reload_trash();
-                self.toast("Catatan dihapus permanen", false);
+                self.toast(self.s.toast_delete_permanent, false);
             }
-            Err(e) => self.toast(format!("Gagal menghapus: {e}"), true),
+            Err(e) => self.toast(
+                self.s.toast_delete_fail.replace("{e}", &e.to_string()),
+                true,
+            ),
         }
     }
 
@@ -786,9 +819,12 @@ impl AppState {
         match self.repo.empty_trash() {
             Ok(_) => {
                 self.reload_trash();
-                self.toast("Sampah dikosongkan", false);
+                self.toast(self.s.toast_trash_emptied, false);
             }
-            Err(e) => self.toast(format!("Gagal mengosongkan sampah: {e}"), true),
+            Err(e) => self.toast(
+                self.s.toast_empty_trash_fail.replace("{e}", &e.to_string()),
+                true,
+            ),
         }
     }
 
@@ -796,12 +832,12 @@ impl AppState {
 
     pub fn open_url(&mut self, url: &str) {
         let Some((program, args)) = link_command(url) else {
-            self.toast("Tautan tidak didukung", true);
+            self.toast(self.s.toast_link_unsupported, true);
             return;
         };
         let result = std::process::Command::new(program).args(&args).spawn();
         if result.is_err() {
-            self.toast(format!("Tidak dapat membuka tautan: {url}"), true);
+            self.toast(self.s.toast_link_open_fail.replace("{url}", url), true);
         }
     }
 
@@ -827,7 +863,10 @@ impl AppState {
             Ok(None) => {
                 self.confirm = Some(ConfirmAction::CreateWikiNote(target.trim().to_string()));
             }
-            Err(e) => self.toast(format!("Gagal mencari tautan: {e}"), true),
+            Err(e) => self.toast(
+                self.s.toast_link_search_fail.replace("{e}", &e.to_string()),
+                true,
+            ),
         }
     }
 
@@ -844,9 +883,12 @@ impl AppState {
                 self.selected_note_id = Some(note.id.clone());
                 self.load_note_into_editor(&note);
                 self.title_edit = title.to_string();
-                self.toast(format!("Catatan '{title}' dibuat"), false);
+                self.toast(self.s.toast_wiki_created.replace("{title}", title), false);
             }
-            Err(e) => self.toast(format!("Gagal membuat catatan: {e}"), true),
+            Err(e) => self.toast(
+                self.s.toast_create_fail.replace("{e}", &e.to_string()),
+                true,
+            ),
         }
     }
 
@@ -891,49 +933,55 @@ impl AppState {
     // ------------------------------------------------------ jobs/workers
 
     pub fn start_export_json(&mut self, path: PathBuf) {
+        let s = self.s;
         self.start_job(
             move |db_path| {
-                let repo = open_repo_at(db_path)?;
+                let repo = open_repo_at(db_path, s.db_path_unavailable)?;
                 repo.export_json_to_file(&path).map_err(|e| e.to_string())?;
-                Ok(format!("Ekspor JSON selesai: {}", path.display()))
+                Ok(s.job_export_json_done
+                    .replace("{}", &path.display().to_string()))
             },
-            "Mengekspor JSON...",
+            s.job_exporting_json,
         );
     }
 
     pub fn start_export_markdown(&mut self, path: PathBuf) {
+        let s = self.s;
         self.start_job(
             move |db_path| {
-                let repo = open_repo_at(db_path)?;
+                let repo = open_repo_at(db_path, s.db_path_unavailable)?;
                 repo.export_markdown_zip(&path).map_err(|e| e.to_string())?;
-                Ok(format!("Ekspor Markdown selesai: {}", path.display()))
+                Ok(s.job_export_markdown_done
+                    .replace("{}", &path.display().to_string()))
             },
-            "Mengekspor Markdown...",
+            s.job_exporting_markdown,
         );
     }
 
     pub fn start_import(&mut self, path: PathBuf, mode: ImportMode) {
+        let s = self.s;
         self.flush_current_note();
         self.editor.close();
         self.draft_date = None;
         let label = if mode == ImportMode::Replace {
-            "Mengganti data dari cadangan..."
+            s.job_replace_label
         } else {
-            "Menggabungkan data dari cadangan..."
+            s.job_merge_label
         };
-        self.start_job(move |db_path| {
-            let mut repo = open_repo_at(db_path)?;
-            let summary: ImportSummary = repo
-                .import_json_from_file(&path, mode)
-                .map_err(|e| e.to_string())?;
-            Ok(format!(
-                "Impor selesai: {} catatan ditambahkan, {} catatan harian digabung, {} lampiran ditambahkan, {} lampiran digunakan ulang",
-                summary.notes_imported,
-                summary.notes_merged,
-                summary.attachments_added,
-                summary.attachments_reused
-            ))
-        }, label);
+        self.start_job(
+            move |db_path| {
+                let mut repo = open_repo_at(db_path, s.db_path_unavailable)?;
+                let summary: ImportSummary = repo
+                    .import_json_from_file(&path, mode)
+                    .map_err(|e| e.to_string())?;
+                Ok(s.job_import_done_fmt
+                    .replace("{}", &summary.notes_imported.to_string())
+                    .replace("{}", &summary.notes_merged.to_string())
+                    .replace("{}", &summary.attachments_added.to_string())
+                    .replace("{}", &summary.attachments_reused.to_string()))
+            },
+            label,
+        );
     }
 
     fn start_job<F>(&mut self, job: F, progress: &str)
@@ -1038,10 +1086,17 @@ impl AppState {
                                     .insert_image_token(result.byte_index, &token, sel);
                             self.editor.selected_image = Some(range);
                         }
-                        Err(e) => self.toast(format!("Gagal menyimpan gambar: {e}"), true),
+                        Err(e) => {
+                            self.toast(self.s.toast_save_fail.replace("{e}", &e.to_string()), true)
+                        }
                     }
                 }
-                Err(e) => self.toast(format!("Gagal memproses gambar: {e}"), true),
+                Err(e) => self.toast(
+                    self.s
+                        .toast_image_process_fail
+                        .replace("{e}", &e.to_string()),
+                    true,
+                ),
             }
         }
 
@@ -1077,7 +1132,7 @@ impl AppState {
                 result,
             });
         });
-        self.toast("Memproses gambar...", false);
+        self.toast(self.s.toast_image_processing, false);
     }
 
     /// Try to read an image from the clipboard and enqueue it.
@@ -1091,7 +1146,7 @@ impl AppState {
         }
         if self.editor.note_id.is_none() && self.draft_date.is_none() {
             if explicit {
-                self.toast("Buka atau buat catatan terlebih dahulu.", true);
+                self.toast(self.s.toast_open_note_first, true);
             }
             return false;
         }
@@ -1100,7 +1155,10 @@ impl AppState {
             Ok(cb) => cb,
             Err(e) => {
                 if explicit {
-                    self.toast(format!("Clipboard tidak dapat diakses: {e}"), true);
+                    self.toast(
+                        self.s.toast_clipboard_fail.replace("{e}", &e.to_string()),
+                        true,
+                    );
                 }
                 return false;
             }
@@ -1110,9 +1168,14 @@ impl AppState {
             Ok(img) => img,
             Err(e) => {
                 if explicit {
-                    self.toast(format!("Tidak ada gambar di clipboard: {e}"), true);
+                    self.toast(
+                        self.s
+                            .toast_clipboard_no_image
+                            .replace("{e}", &e.to_string()),
+                        true,
+                    );
                 } else if clipboard.get_text().is_err() {
-                    self.toast("Clipboard tidak berisi gambar maupun teks.", true);
+                    self.toast(self.s.toast_clipboard_empty, true);
                 }
                 return false;
             }
@@ -1156,7 +1219,7 @@ impl AppState {
             return;
         }
         if self.editor.note_id.is_none() && self.draft_date.is_none() {
-            self.toast("Buka atau buat catatan terlebih dahulu.", true);
+            self.toast(self.s.toast_open_note_first, true);
             return;
         }
 
@@ -1177,13 +1240,19 @@ impl AppState {
                 })
                 .unwrap_or(false);
             if !supported {
-                self.toast(format!("Format file tidak didukung: {name}"), true);
+                self.toast(self.s.toast_unsupported_file.replace("{name}", &name), true);
                 continue;
             }
             let bytes = match std::fs::read(&path) {
                 Ok(b) => b,
                 Err(e) => {
-                    self.toast(format!("Gagal membaca {name}: {e}"), true);
+                    self.toast(
+                        self.s
+                            .toast_read_file_fail
+                            .replace("{name}", &name)
+                            .replace("{e}", &e.to_string()),
+                        true,
+                    );
                     continue;
                 }
             };
@@ -1212,7 +1281,7 @@ impl AppState {
         }
         if ctx.input_mut(|i| i.consume_key(Modifiers::COMMAND, Key::S)) {
             self.flush_current_note();
-            self.toast("Tersimpan", false);
+            self.toast(self.s.toast_saved, false);
             return;
         }
         if ctx.input_mut(|i| i.consume_key(Modifiers::COMMAND, Key::Num1)) {
@@ -1363,10 +1432,10 @@ pub fn link_command(url: &str) -> Option<(&'static str, Vec<String>)> {
     }
 }
 
-fn open_repo_at(db_path: Option<&Path>) -> Result<Repository, String> {
+fn open_repo_at(db_path: Option<&Path>, unavailable: &str) -> Result<Repository, String> {
     match db_path {
         Some(path) => Repository::open(path).map_err(|e| e.to_string()),
-        None => Err("jalur database tidak tersedia".to_string()),
+        None => Err(unavailable.to_string()),
     }
 }
 

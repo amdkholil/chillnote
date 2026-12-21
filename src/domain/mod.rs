@@ -3,6 +3,8 @@ pub mod markdown;
 
 use serde::{Deserialize, Serialize};
 
+use crate::i18n::Language;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum NoteKind {
@@ -169,6 +171,7 @@ pub struct Settings {
     pub sidebar_width: Option<f32>,
     /// Whether release checks run automatically on startup.
     pub update_check_enabled: bool,
+    pub language: Language,
     /// Unix timestamp of the last release check.
     pub last_update_check: Option<i64>,
     /// Latest version for which the user was already notified.
@@ -192,6 +195,7 @@ impl Default for Settings {
             pane_ratio: 0.68,
             sidebar_width: None,
             update_check_enabled: true,
+            language: Language::default(),
             last_update_check: None,
             last_notified_version: None,
             window: None,

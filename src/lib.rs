@@ -2,6 +2,7 @@ pub mod app;
 pub mod brand;
 pub mod domain;
 pub mod editor;
+pub mod i18n;
 pub mod storage;
 pub mod theme;
 pub mod updater;
