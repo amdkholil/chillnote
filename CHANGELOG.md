@@ -6,7 +6,9 @@ Semua perubahan penting dicatat di file ini. Format mengikuti
 
 ## [Unreleased]
 
-_Belum ada perubahan._
+### Fixed
+
+- Nomor pada numbered list (dan bullet) kini tetap terlihat di baris tidak aktif, bukan hanya saat kursor berada di baris tersebut.
 
 ## [0.2.0] - 2026-12-21
 

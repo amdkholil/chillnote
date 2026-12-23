@@ -134,11 +134,11 @@ pub fn build_layout_job(
                         f
                     }
                     RunKind::Marker => {
-                        let in_task_prefix = is_task
-                            && prefix_range
-                                .as_ref()
-                                .map(|p| run.range.start >= p.start && run.range.end <= p.end)
-                                .unwrap_or(false);
+                        let in_prefix = prefix_range
+                            .as_ref()
+                            .map(|p| run.range.start < p.end && run.range.end > p.start)
+                            .unwrap_or(false);
+                        let in_task_prefix = is_task && in_prefix;
                         if in_task_prefix {
                             // Hide the task prefix and reserve 26px for the checkbox slot.
                             let mut f = hidden_format();
@@ -146,7 +146,12 @@ pub fn build_layout_job(
                             f.extra_letter_spacing = extra;
                             f.line_height = Some(font_size * 1.65);
                             f
-                        } else if active {
+                        } else if active
+                            || (in_prefix
+                                && matches!(line.block, BlockKind::Numbered | BlockKind::Bullet))
+                        {
+                            // List numbers/bullets stay visible on inactive lines
+                            // so the sequence reads naturally without moving the caret.
                             let mut f = TextFormat {
                                 font_id: FontId::new(font_size * 0.9, FontFamily::Proportional),
                                 color: palette.marker,
@@ -492,6 +497,36 @@ mod tests {
         // Active: marker section is visible with the muted marker color.
         let first_active = &active.sections[0].format;
         assert_eq!(first_active.color, p.marker);
+    }
+
+    #[test]
+    fn numbered_and_bullet_prefixes_stay_visible_on_inactive_lines() {
+        let src = "1. pertama\n2. kedua\n3. ketiga\n\n**tebal**";
+        let doc = parse_document(src);
+        let p = palette(ThemeMode::Dark);
+        // Caret on line 2: lines 1 and 3 are inactive.
+        let job = build_layout_job(src, &doc, 1, 15.0, &p, 600.0);
+        for prefix in ["1. ", "2. ", "3. "] {
+            let start = src.find(prefix).unwrap();
+            let section = job
+                .sections
+                .iter()
+                .find(|s| s.byte_range.start.0 == start)
+                .expect("marker section should exist");
+            assert_eq!(
+                section.format.color, p.marker,
+                "prefix {prefix:?} should be visible even when inactive"
+            );
+            assert!(section.format.font_id.size > 1.0);
+        }
+        // Inline markers on other inactive lines remain hidden.
+        let bold_start = src.find("**").unwrap();
+        let bold_section = job
+            .sections
+            .iter()
+            .find(|s| s.byte_range.start.0 == bold_start)
+            .unwrap();
+        assert_eq!(bold_section.format.color, Color32::TRANSPARENT);
     }
 
     #[test]
