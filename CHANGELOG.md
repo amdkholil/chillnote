@@ -6,6 +6,10 @@ Semua perubahan penting dicatat di file ini. Format mengikuti
 
 ## [Unreleased]
 
+_Belum ada perubahan._
+
+## [0.2.1] - 2026-12-23
+
 ### Added
 
 - Mekanisme **Arsip** di tab Notes: arsipkan/keluarkan catatan, tampilan Arsip dengan jumlah,
@@ -76,5 +80,6 @@ Rilis awal ChillNote.
 
 - `README.md`, `CHANGELOG.md`, `SECURITY.md`, OpenSpec change `chillnote-mvp`.
 
+[0.2.1]: https://github.com/amdkholil/chillnote/releases/tag/v0.2.1
 [0.2.0]: https://github.com/amdkholil/chillnote/releases/tag/v0.2.0
 [0.1.0]: https://github.com/amdkholil/chillnote/releases/tag/v0.1.0
