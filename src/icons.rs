@@ -26,6 +26,7 @@ pub enum Icon {
     Calendar,
     Tasks,
     Link,
+    Archive,
 }
 
 #[derive(Default)]
@@ -221,6 +222,12 @@ fn pixels(icon: Icon) -> Vec<u8> {
             c.circle(5, 8, 3);
             c.circle(11, 8, 3);
             c.line(6, 8, 10, 8);
+        }
+        Icon::Archive => {
+            c.rect(2, 3, 14, 6);
+            c.rect(3, 6, 13, 14);
+            c.line(6, 9, 10, 9);
+            c.line(6, 11, 10, 11);
         }
     }
     c.px

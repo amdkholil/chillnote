@@ -4,7 +4,8 @@ use rusqlite::Connection;
 
 use super::{AppError, Result};
 
-pub const MIGRATIONS: &[&str] = &[r#"
+pub const MIGRATIONS: &[&str] = &[
+    r#"
 CREATE TABLE notes (
   id TEXT PRIMARY KEY,
   kind TEXT NOT NULL CHECK (kind IN ('note','daily')),
@@ -80,7 +81,12 @@ CREATE TABLE settings (
   key TEXT PRIMARY KEY,
   value TEXT NOT NULL
 );
-"#];
+"#,
+    r#"
+ALTER TABLE notes ADD COLUMN archived_at INTEGER;
+CREATE INDEX notes_archive ON notes(kind, archived_at, updated_at DESC);
+"#,
+];
 
 pub fn migrate(conn: &mut Connection) -> Result<()> {
     let current: i64 = conn.query_row("PRAGMA user_version", [], |row| row.get(0))?;

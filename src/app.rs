@@ -75,6 +75,8 @@ pub struct AppState {
 
     // Notes view
     pub notes: Vec<Note>,
+    pub notes_view_archived: bool,
+    pub archived_count: usize,
     pub selected_note_id: Option<String>,
     pub title_edit: String,
     pub tags: Vec<String>,
@@ -183,6 +185,8 @@ impl AppState {
             textures: ImageTextures::default(),
             focus_editor_pending: false,
             notes: Vec::new(),
+            notes_view_archived: false,
+            archived_count: 0,
             selected_note_id: None,
             title_edit: String::new(),
             tags: Vec::new(),
@@ -326,14 +330,24 @@ impl AppState {
                 self.tag_filter = None;
             }
         }
-        self.notes = self
+        self.archived_count = self
             .repo
-            .list_active_notes(
-                NoteKind::Note,
-                self.settings.sort_mode,
-                self.tag_filter.as_deref(),
-            )
-            .unwrap_or_default();
+            .list_archived_notes(self.settings.sort_mode)
+            .map(|v| v.len())
+            .unwrap_or(0);
+        self.notes = if self.notes_view_archived {
+            self.repo
+                .list_archived_notes(self.settings.sort_mode)
+                .unwrap_or_default()
+        } else {
+            self.repo
+                .list_active_notes(
+                    NoteKind::Note,
+                    self.settings.sort_mode,
+                    self.tag_filter.as_deref(),
+                )
+                .unwrap_or_default()
+        };
         if let Some(id) = &self.selected_note_id {
             if !self.notes.iter().any(|n| &n.id == id) {
                 // Keep selected only if the editor still shows it; otherwise clear.
@@ -388,6 +402,84 @@ impl AppState {
         self.focus_editor_pending = true;
     }
 
+    pub fn set_notes_view_archived(&mut self, archived: bool) {
+        if self.busy() || self.notes_view_archived == archived {
+            return;
+        }
+        self.flush_current_note();
+        self.notes_view_archived = archived;
+        self.reload_notes();
+        let note = self
+            .selected_note_id
+            .as_ref()
+            .and_then(|id| self.notes.iter().find(|n| &n.id == id).cloned())
+            .or_else(|| self.notes.first().cloned());
+        if let Some(note) = note {
+            self.selected_note_id = Some(note.id.clone());
+            self.load_note_into_editor(&note);
+        } else {
+            self.selected_note_id = None;
+            self.editor.close();
+        }
+    }
+
+    pub fn archive_note_by_id(&mut self, id: &str) {
+        if self.busy() {
+            return;
+        }
+        if self.editor.note_id.as_deref() == Some(id) {
+            self.flush_current_note();
+        }
+        let now = now_unix();
+        match self.repo.archive_note(id, now) {
+            Ok(()) => {
+                self.reload_notes();
+                if self.selected_note_id.as_deref() == Some(id) {
+                    let next = self.notes.first().cloned();
+                    if let Some(note) = next {
+                        self.load_note_into_editor(&note);
+                        self.selected_note_id = Some(note.id.clone());
+                    } else {
+                        self.selected_note_id = None;
+                        self.editor.close();
+                    }
+                }
+                self.toast(self.s.toast_archived, false);
+            }
+            Err(e) => self.toast(
+                self.s.toast_archive_fail.replace("{e}", &e.to_string()),
+                true,
+            ),
+        }
+    }
+
+    pub fn unarchive_note_by_id(&mut self, id: &str) {
+        if self.busy() {
+            return;
+        }
+        let now = now_unix();
+        match self.repo.unarchive_note(id, now) {
+            Ok(()) => {
+                self.reload_notes();
+                if self.selected_note_id.as_deref() == Some(id) {
+                    let next = self.notes.first().cloned();
+                    if let Some(note) = next {
+                        self.load_note_into_editor(&note);
+                        self.selected_note_id = Some(note.id.clone());
+                    } else {
+                        self.selected_note_id = None;
+                        self.editor.close();
+                    }
+                }
+                self.toast(self.s.toast_unarchived, false);
+            }
+            Err(e) => self.toast(
+                self.s.toast_archive_fail.replace("{e}", &e.to_string()),
+                true,
+            ),
+        }
+    }
+
     pub fn select_note(&mut self, id: &str) {
         if self.busy() {
             return;
@@ -405,6 +497,10 @@ impl AppState {
         }
         if self.mode != AppMode::Notes {
             self.switch_mode(AppMode::Notes);
+        }
+        if self.notes_view_archived {
+            self.notes_view_archived = false;
+            self.reload_notes();
         }
         self.flush_current_note();
         let now = now_unix();
@@ -574,6 +670,10 @@ impl AppState {
             return;
         }
         self.flush_current_note();
+        if mode != AppMode::Notes && self.notes_view_archived {
+            self.notes_view_archived = false;
+            self.reload_notes();
+        }
         self.mode = mode;
         match mode {
             AppMode::Notes => {

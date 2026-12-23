@@ -45,6 +45,8 @@ pub struct BundleNote {
     pub pinned_at: Option<i64>,
     pub created_at: i64,
     pub updated_at: i64,
+    #[serde(default)]
+    pub archived_at: Option<i64>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -155,6 +157,7 @@ impl Repository {
                 pinned_at: note.pinned_at,
                 created_at: note.created_at,
                 updated_at: note.updated_at,
+                archived_at: note.archived_at,
             };
             serde_json::to_writer(&mut *w, &bundle_note)?;
         }
@@ -373,6 +376,7 @@ impl Repository {
                 note.created_at,
                 note.updated_at,
                 None,
+                note.archived_at,
             )?;
             summary.notes_imported += 1;
         }

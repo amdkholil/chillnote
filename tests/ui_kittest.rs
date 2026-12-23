@@ -467,3 +467,43 @@ fn kittest_language_switch_to_english() {
     assert_eq!(harness.state().lang, chillnote::i18n::Language::Indonesian);
     assert!(harness.query_all_by_label("Pengaturan").next().is_some());
 }
+
+#[test]
+fn kittest_notes_archive_and_unarchive_flow() {
+    let mut repo = Repository::open_in_memory().unwrap();
+    repo.create_note(NoteKind::Note, None, "Satu", true, "isi satu", 100)
+        .unwrap();
+    repo.create_note(NoteKind::Note, None, "Dua", true, "isi dua", 101)
+        .unwrap();
+    let mut harness = harness_with(AppState::new(repo, None));
+    harness.run();
+
+    // Archive the first note from its card.
+    let buttons: Vec<_> = harness.query_all_by_label("Arsip").collect();
+    // Header toggle + one action per note card.
+    assert_eq!(buttons.len(), 3);
+    buttons[1].click();
+    harness.run();
+    assert_eq!(harness.state().archived_count, 1);
+    assert_eq!(harness.state().notes.len(), 1);
+    assert!(harness.query_by_label("Satu").is_some() ^ harness.query_by_label("Dua").is_some());
+
+    // Open the archive view via the header toggle.
+    harness.get_by_label("Arsip (1)").click();
+    harness.run();
+    assert!(harness.state().notes_view_archived);
+    assert_eq!(harness.state().notes.len(), 1);
+
+    // Unarchive it and go back.
+    harness.get_by_label("Keluarkan").click();
+    harness.run();
+    assert_eq!(harness.state().archived_count, 0);
+    harness
+        .query_all_by_label("Catatan")
+        .last()
+        .unwrap()
+        .click();
+    harness.run();
+    assert!(!harness.state().notes_view_archived);
+    assert_eq!(harness.state().notes.len(), 2);
+}

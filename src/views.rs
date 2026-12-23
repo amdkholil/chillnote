@@ -199,8 +199,11 @@ fn tab_button(
 enum NoteSidebarAction {
     Select(String),
     Pin(String),
+    Archive(String),
+    Unarchive(String),
     Delete(String),
     New,
+    ToggleArchiveView,
     Sort(SortMode),
     Tag(Option<String>),
 }
@@ -210,80 +213,145 @@ pub fn notes_sidebar(ui: &mut Ui, app: &mut AppState) {
     let s = app.s;
     let mut actions: Vec<NoteSidebarAction> = Vec::new();
 
+    let archived = app.notes_view_archived;
     ui.horizontal(|ui| {
         ui.label(
-            RichText::new(s.notes_title)
+            RichText::new(if archived { s.archive } else { s.notes_title })
                 .size(17.0)
                 .strong()
                 .color(p.text),
         );
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            let add_icon = app.icons.image(ui.ctx(), Icon::Plus, Color32::WHITE);
-            let add_btn = Button::image_and_text(
-                add_icon,
-                RichText::new(s.new_note).size(13.0).color(Color32::WHITE),
-            )
-            .fill(p.accent)
-            .stroke(Stroke::NONE)
-            .corner_radius(CornerRadius::same(8));
-            if ui.add(add_btn).clicked() {
-                actions.push(NoteSidebarAction::New);
+            if archived {
+                let back_icon = app.icons.image(ui.ctx(), Icon::Prev, p.text_muted);
+                if ui
+                    .add(
+                        Button::image_and_text(
+                            back_icon,
+                            RichText::new(s.back_to_notes)
+                                .size(11.5)
+                                .color(p.text_muted),
+                        )
+                        .frame(false),
+                    )
+                    .clicked()
+                {
+                    actions.push(NoteSidebarAction::ToggleArchiveView);
+                }
+            } else {
+                let add_icon = app.icons.image(ui.ctx(), Icon::Plus, Color32::WHITE);
+                let add_btn = Button::image_and_text(
+                    add_icon,
+                    RichText::new(s.new_note).size(13.0).color(Color32::WHITE),
+                )
+                .fill(p.accent)
+                .stroke(Stroke::NONE)
+                .corner_radius(CornerRadius::same(8));
+                if ui.add(add_btn).clicked() {
+                    actions.push(NoteSidebarAction::New);
+                }
+            }
+            ui.add_space(4.0);
+            let arch_icon = app.icons.image(
+                ui.ctx(),
+                Icon::Archive,
+                if archived { p.accent } else { p.text_muted },
+            );
+            let arch_label = if archived {
+                s.notes_title.to_string()
+            } else if app.archived_count > 0 {
+                format!("{} ({})", s.archive, app.archived_count)
+            } else {
+                s.archive.to_string()
+            };
+            if ui
+                .add(
+                    Button::image_and_text(
+                        arch_icon,
+                        RichText::new(arch_label).size(11.5).color(if archived {
+                            p.accent
+                        } else {
+                            p.text_muted
+                        }),
+                    )
+                    .fill(if archived {
+                        p.accent_soft
+                    } else {
+                        Color32::TRANSPARENT
+                    })
+                    .stroke(Stroke::NONE),
+                )
+                .on_hover_text(if archived {
+                    s.back_to_notes
+                } else {
+                    s.archive_tooltip
+                })
+                .clicked()
+            {
+                actions.push(NoteSidebarAction::ToggleArchiveView);
             }
         });
     });
     ui.add_space(2.0);
 
-    // Sort picker.
-    ui.horizontal(|ui| {
-        ui.label(RichText::new(s.sort_by).size(12.0).color(p.text_muted));
-        let current = app.settings.sort_mode;
-        ComboBox::from_id_salt("notes-sort")
-            .selected_text(
-                RichText::new(match current {
-                    SortMode::Updated => s.sort_updated,
-                    SortMode::Created => s.sort_created,
-                    SortMode::Title => s.sort_title,
-                })
-                .size(12.5),
-            )
-            .width(128.0)
-            .show_ui(ui, |ui| {
-                for (mode, label) in [
-                    (SortMode::Updated, s.sort_updated),
-                    (SortMode::Created, s.sort_created),
-                    (SortMode::Title, s.sort_title),
-                ] {
-                    if ui
-                        .selectable_label(current == mode, RichText::new(label).size(12.5))
-                        .clicked()
-                        && current != mode
-                    {
-                        actions.push(NoteSidebarAction::Sort(mode));
+    // Sort picker and tag filters apply only to active notes.
+    if archived {
+        ui.add_space(4.0);
+        ui.separator();
+        ui.add_space(4.0);
+    } else {
+        // Sort picker.
+        ui.horizontal(|ui| {
+            ui.label(RichText::new(s.sort_by).size(12.0).color(p.text_muted));
+            let current = app.settings.sort_mode;
+            ComboBox::from_id_salt("notes-sort")
+                .selected_text(
+                    RichText::new(match current {
+                        SortMode::Updated => s.sort_updated,
+                        SortMode::Created => s.sort_created,
+                        SortMode::Title => s.sort_title,
+                    })
+                    .size(12.5),
+                )
+                .width(128.0)
+                .show_ui(ui, |ui| {
+                    for (mode, label) in [
+                        (SortMode::Updated, s.sort_updated),
+                        (SortMode::Created, s.sort_created),
+                        (SortMode::Title, s.sort_title),
+                    ] {
+                        if ui
+                            .selectable_label(current == mode, RichText::new(label).size(12.5))
+                            .clicked()
+                            && current != mode
+                        {
+                            actions.push(NoteSidebarAction::Sort(mode));
+                        }
+                    }
+                });
+        });
+
+        // Tag filter chips.
+        if !app.tags.is_empty() {
+            ui.add_space(4.0);
+            ui.horizontal_wrapped(|ui| {
+                if chip_button(ui, s.all, app.tag_filter.is_none(), &p).clicked()
+                    && app.tag_filter.is_some()
+                {
+                    actions.push(NoteSidebarAction::Tag(None));
+                }
+                for tag in &app.tags {
+                    let selected = app.tag_filter.as_deref() == Some(tag.as_str());
+                    if chip_button(ui, &format!("#{tag}"), selected, &p).clicked() {
+                        actions.push(NoteSidebarAction::Tag(if selected {
+                            None
+                        } else {
+                            Some(tag.clone())
+                        }));
                     }
                 }
             });
-    });
-
-    // Tag filter chips.
-    if !app.tags.is_empty() {
-        ui.add_space(4.0);
-        ui.horizontal_wrapped(|ui| {
-            if chip_button(ui, s.all, app.tag_filter.is_none(), &p).clicked()
-                && app.tag_filter.is_some()
-            {
-                actions.push(NoteSidebarAction::Tag(None));
-            }
-            for tag in &app.tags {
-                let selected = app.tag_filter.as_deref() == Some(tag.as_str());
-                if chip_button(ui, &format!("#{tag}"), selected, &p).clicked() {
-                    actions.push(NoteSidebarAction::Tag(if selected {
-                        None
-                    } else {
-                        Some(tag.clone())
-                    }));
-                }
-            }
-        });
+        }
     }
 
     ui.add_space(6.0);
@@ -294,7 +362,9 @@ pub fn notes_sidebar(ui: &mut Ui, app: &mut AppState) {
         ui.add_space(24.0);
         ui.vertical_centered(|ui| {
             ui.label(
-                RichText::new(if app.tag_filter.is_some() {
+                RichText::new(if archived {
+                    s.archived_empty
+                } else if app.tag_filter.is_some() {
                     s.no_notes_with_tag
                 } else {
                     s.no_notes
@@ -304,9 +374,13 @@ pub fn notes_sidebar(ui: &mut Ui, app: &mut AppState) {
             );
             ui.add_space(6.0);
             ui.label(
-                RichText::new(s.hint_new_note)
-                    .size(12.0)
-                    .color(p.text_muted),
+                RichText::new(if archived {
+                    s.back_to_notes
+                } else {
+                    s.hint_new_note
+                })
+                .size(12.0)
+                .color(p.text_muted),
             );
         });
         apply_note_actions(app, actions);
@@ -353,27 +427,49 @@ pub fn notes_sidebar(ui: &mut Ui, app: &mut AppState) {
                                 actions.push(NoteSidebarAction::Select(note.id.clone()));
                             }
                             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                                let pin_label = if note.pinned { s.unpin } else { s.pin };
-                                let pin_icon = app.icons.image(ui.ctx(), Icon::Pin, p.text_muted);
-                                if ui
-                                    .add(
-                                        Button::image_and_text(
-                                            pin_icon,
-                                            RichText::new(pin_label).size(11.0).color(p.text_muted),
+                                if archived {
+                                    let icon = app.icons.image(ui.ctx(), Icon::Archive, p.accent);
+                                    if ui
+                                        .add(
+                                            Button::image_and_text(
+                                                icon,
+                                                RichText::new(s.unarchive)
+                                                    .size(11.0)
+                                                    .color(p.accent),
+                                            )
+                                            .frame(false),
                                         )
-                                        .frame(false),
-                                    )
-                                    .on_hover_text(if note.pinned {
-                                        s.unpin_tooltip
-                                    } else {
-                                        s.pin_tooltip
-                                    })
-                                    .clicked()
-                                {
-                                    actions.push(NoteSidebarAction::Pin(note.id.clone()));
-                                }
-                                if note.pinned {
-                                    ui.label(RichText::new("•").size(9.0).color(p.gold));
+                                        .on_hover_text(s.unarchive_tooltip)
+                                        .clicked()
+                                    {
+                                        actions.push(NoteSidebarAction::Unarchive(note.id.clone()));
+                                    }
+                                } else {
+                                    let pin_label = if note.pinned { s.unpin } else { s.pin };
+                                    let pin_icon =
+                                        app.icons.image(ui.ctx(), Icon::Pin, p.text_muted);
+                                    if ui
+                                        .add(
+                                            Button::image_and_text(
+                                                pin_icon,
+                                                RichText::new(pin_label)
+                                                    .size(11.0)
+                                                    .color(p.text_muted),
+                                            )
+                                            .frame(false),
+                                        )
+                                        .on_hover_text(if note.pinned {
+                                            s.unpin_tooltip
+                                        } else {
+                                            s.pin_tooltip
+                                        })
+                                        .clicked()
+                                    {
+                                        actions.push(NoteSidebarAction::Pin(note.id.clone()));
+                                    }
+                                    if note.pinned {
+                                        ui.label(RichText::new("•").size(9.0).color(p.gold));
+                                    }
                                 }
                             });
                         });
@@ -422,6 +518,25 @@ pub fn notes_sidebar(ui: &mut Ui, app: &mut AppState) {
                                 {
                                     actions.push(NoteSidebarAction::Delete(note.id.clone()));
                                 }
+                                if !archived {
+                                    let arch_icon =
+                                        app.icons.image(ui.ctx(), Icon::Archive, p.text_muted);
+                                    if ui
+                                        .add(
+                                            Button::image_and_text(
+                                                arch_icon,
+                                                RichText::new(s.archive)
+                                                    .size(11.0)
+                                                    .color(p.text_muted),
+                                            )
+                                            .frame(false),
+                                        )
+                                        .on_hover_text(s.archive_tooltip)
+                                        .clicked()
+                                    {
+                                        actions.push(NoteSidebarAction::Archive(note.id.clone()));
+                                    }
+                                }
                             });
                         });
                     });
@@ -437,6 +552,12 @@ fn apply_note_actions(app: &mut AppState, actions: Vec<NoteSidebarAction>) {
         match action {
             NoteSidebarAction::Select(id) => app.select_note(&id),
             NoteSidebarAction::Pin(id) => app.toggle_pin(&id),
+            NoteSidebarAction::Archive(id) => app.archive_note_by_id(&id),
+            NoteSidebarAction::Unarchive(id) => app.unarchive_note_by_id(&id),
+            NoteSidebarAction::ToggleArchiveView => {
+                let archived = app.notes_view_archived;
+                app.set_notes_view_archived(!archived);
+            }
             NoteSidebarAction::Delete(id) => {
                 if app.selected_note_id.as_deref() == Some(id.as_str()) {
                     app.delete_selected_note();

@@ -6,6 +6,12 @@ Semua perubahan penting dicatat di file ini. Format mengikuti
 
 ## [Unreleased]
 
+### Added
+
+- Mekanisme **Arsip** di tab Notes: arsipkan/keluarkan catatan, tampilan Arsip dengan jumlah,
+  dan pemisahan dari Sampah. Catatan terarsip tidak muncul di daftar aktif, pencarian, tag,
+  maupun Semua Tugas, tetapi tetap ikut export/import.
+
 ### Fixed
 
 - Nomor pada numbered list (dan bullet) kini tetap terlihat di baris tidak aktif, bukan hanya saat kursor berada di baris tersebut.

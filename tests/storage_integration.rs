@@ -16,9 +16,18 @@ fn processed(color: [u8; 4], w: u32, h: u32) -> ProcessedImage {
 }
 
 #[test]
-fn migrations_create_schema_at_version_one() {
+fn migrations_create_schema_at_current_version() {
     let repo = Repository::open_in_memory().unwrap();
-    assert_eq!(repo.schema_version().unwrap(), 1);
+    assert_eq!(repo.schema_version().unwrap(), 2);
+    let archived: i64 = repo
+        .conn
+        .query_row(
+            "SELECT COUNT(*) FROM pragma_table_info('notes') WHERE name = 'archived_at'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(archived, 1);
     for table in [
         "notes",
         "attachments",
@@ -836,4 +845,89 @@ fn file_reopen_persists_notes() {
         .import_json_reader(Cursor::new(buf), ImportMode::Replace)
         .unwrap();
     assert_eq!(summary.notes_imported, 1);
+}
+
+#[test]
+fn archive_hides_note_from_active_views_and_preserves_it() {
+    let mut repo = Repository::open_in_memory().unwrap();
+    let note = repo
+        .create_note(
+            NoteKind::Note,
+            None,
+            "Arsipkan",
+            true,
+            "- [ ] tugas #arsip",
+            100,
+        )
+        .unwrap();
+    repo.create_note(
+        NoteKind::Note,
+        None,
+        "Tetap aktif",
+        true,
+        "catatan biasa",
+        101,
+    )
+    .unwrap();
+
+    repo.archive_note(&note.id, 200).unwrap();
+    assert_eq!(
+        repo.list_archived_notes(SortMode::Updated).unwrap().len(),
+        1
+    );
+    assert_eq!(
+        repo.list_active_notes(NoteKind::Note, SortMode::Updated, None)
+            .unwrap()
+            .len(),
+        1
+    );
+    assert_eq!(repo.list_all_active().unwrap().len(), 2);
+    assert!(!repo
+        .list_tags(NoteKind::Note)
+        .unwrap()
+        .contains(&"arsip".to_string()));
+    assert!(repo.search("Arsipkan", 10).unwrap().is_empty());
+    assert!(repo.all_tasks().unwrap().is_empty());
+    assert_eq!(
+        repo.get_note(&note.id).unwrap().unwrap().archived_at,
+        Some(200)
+    );
+
+    // JSON export/import preserves archived state.
+    let mut buf = Vec::new();
+    repo.write_json_bundle(&mut buf).unwrap();
+    let mut imported = Repository::open_in_memory().unwrap();
+    imported
+        .import_json_reader(std::io::Cursor::new(buf), ImportMode::Replace)
+        .unwrap();
+    assert_eq!(
+        imported
+            .list_archived_notes(SortMode::Updated)
+            .unwrap()
+            .len(),
+        1
+    );
+
+    // Unarchive restores visibility.
+    repo.unarchive_note(&note.id, 300).unwrap();
+    assert!(repo
+        .list_archived_notes(SortMode::Updated)
+        .unwrap()
+        .is_empty());
+    assert_eq!(
+        repo.list_active_notes(NoteKind::Note, SortMode::Updated, None)
+            .unwrap()
+            .len(),
+        2
+    );
+
+    // Trashing an archived note and restoring returns it to active list.
+    repo.archive_note(&note.id, 400).unwrap();
+    repo.trash_note(&note.id, 401).unwrap();
+    repo.restore_note(&note.id, 402).unwrap();
+    assert_eq!(repo.get_note(&note.id).unwrap().unwrap().archived_at, None);
+    assert!(repo
+        .list_archived_notes(SortMode::Updated)
+        .unwrap()
+        .is_empty());
 }

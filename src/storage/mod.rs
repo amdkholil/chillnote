@@ -47,7 +47,7 @@ impl std::fmt::Debug for Repository {
     }
 }
 
-const NOTE_COLUMNS: &str = "id, kind, daily_date, title, title_manual, content, plain_text, pinned, pinned_at, created_at, updated_at, deleted_at";
+const NOTE_COLUMNS: &str = "id, kind, daily_date, title, title_manual, content, plain_text, pinned, pinned_at, created_at, updated_at, deleted_at, archived_at";
 
 fn row_to_note(row: &rusqlite::Row<'_>) -> rusqlite::Result<Note> {
     let kind: String = row.get(1)?;
@@ -64,6 +64,7 @@ fn row_to_note(row: &rusqlite::Row<'_>) -> rusqlite::Result<Note> {
         created_at: row.get(9)?,
         updated_at: row.get(10)?,
         deleted_at: row.get(11)?,
+        archived_at: row.get(12)?,
     })
 }
 
@@ -131,6 +132,7 @@ fn insert_note_full(
     created_at: i64,
     updated_at: i64,
     deleted_at: Option<i64>,
+    archived_at: Option<i64>,
 ) -> Result<Note> {
     let derived = derive(content);
     let resolved_title = match kind {
@@ -144,8 +146,8 @@ fn insert_note_full(
         }
     };
     conn.execute(
-        "INSERT INTO notes (id, kind, daily_date, title, title_manual, content, plain_text, pinned, pinned_at, created_at, updated_at, deleted_at)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
+        "INSERT INTO notes (id, kind, daily_date, title, title_manual, content, plain_text, pinned, pinned_at, created_at, updated_at, deleted_at, archived_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)",
         params![
             id,
             kind.as_str(),
@@ -158,7 +160,8 @@ fn insert_note_full(
             pinned_at,
             created_at,
             updated_at,
-            deleted_at
+            deleted_at,
+            archived_at
         ],
     )?;
     write_derived(conn, id, &derived)?;
@@ -175,6 +178,7 @@ fn insert_note_full(
         created_at,
         updated_at,
         deleted_at,
+        archived_at,
     })
 }
 
@@ -361,6 +365,7 @@ impl Repository {
             now,
             now,
             None,
+            None,
         )?;
         tx.commit()?;
         Ok(note)
@@ -409,7 +414,7 @@ impl Repository {
     ) -> Result<Vec<Note>> {
         let sql = format!(
             "SELECT {NOTE_COLUMNS} FROM notes
-             WHERE kind = ?1 AND deleted_at IS NULL
+             WHERE kind = ?1 AND deleted_at IS NULL AND archived_at IS NULL
                AND (?2 IS NULL OR id IN (SELECT note_id FROM note_tags WHERE tag = ?2))"
         );
         let mut stmt = self.conn.prepare(&sql)?;
@@ -476,6 +481,46 @@ impl Repository {
         Ok(())
     }
 
+    /// Move a regular note to the archive (reversible, distinct from trash).
+    pub fn archive_note(&mut self, id: &str, now: i64) -> Result<()> {
+        self.conn.execute(
+            "UPDATE notes SET archived_at = ?1, pinned = 0, pinned_at = NULL
+             WHERE id = ?2 AND kind = 'note' AND deleted_at IS NULL AND archived_at IS NULL",
+            params![now, id],
+        )?;
+        Ok(())
+    }
+
+    /// Return an archived note to the active list.
+    pub fn unarchive_note(&mut self, id: &str, now: i64) -> Result<()> {
+        self.conn.execute(
+            "UPDATE notes SET archived_at = NULL, updated_at = ?1
+             WHERE id = ?2 AND kind = 'note' AND deleted_at IS NULL AND archived_at IS NOT NULL",
+            params![now, id],
+        )?;
+        Ok(())
+    }
+
+    pub fn list_archived_notes(&self, sort: SortMode) -> Result<Vec<Note>> {
+        let sql = format!(
+            "SELECT {NOTE_COLUMNS} FROM notes
+             WHERE kind = 'note' AND deleted_at IS NULL AND archived_at IS NOT NULL"
+        );
+        let mut stmt = self.conn.prepare(&sql)?;
+        let mut notes: Vec<Note> = stmt
+            .query_map([], row_to_note)?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        notes.sort_by(|a, b| match sort {
+            SortMode::Updated => b.updated_at.cmp(&a.updated_at),
+            SortMode::Created => b.created_at.cmp(&a.created_at),
+            SortMode::Title => a
+                .display_title()
+                .to_lowercase()
+                .cmp(&b.display_title().to_lowercase()),
+        });
+        Ok(notes)
+    }
+
     pub fn trash_note(&mut self, id: &str, now: i64) -> Result<()> {
         self.conn.execute(
             "UPDATE notes SET deleted_at = ?1 WHERE id = ?2",
@@ -520,7 +565,7 @@ impl Repository {
             }
         }
         tx.execute(
-            "UPDATE notes SET deleted_at = NULL, updated_at = ?1 WHERE id = ?2",
+            "UPDATE notes SET deleted_at = NULL, archived_at = NULL, updated_at = ?1 WHERE id = ?2",
             params![now, note.id],
         )?;
         tx.commit()?;
@@ -659,7 +704,7 @@ impl Repository {
 
     pub fn recent_notes(&self, limit: usize) -> Result<Vec<SearchHit>> {
         let sql = format!(
-            "SELECT {NOTE_COLUMNS} FROM notes WHERE deleted_at IS NULL ORDER BY updated_at DESC LIMIT ?1"
+            "SELECT {NOTE_COLUMNS} FROM notes WHERE deleted_at IS NULL AND archived_at IS NULL ORDER BY updated_at DESC LIMIT ?1"
         );
         let mut stmt = self.conn.prepare(&sql)?;
         let notes = stmt
@@ -702,7 +747,7 @@ impl Repository {
                 .join(" AND ");
             let sql = "SELECT n.id, n.kind, n.daily_date, n.title, n.plain_text, n.updated_at
                        FROM notes_fts JOIN notes n ON n.rowid = notes_fts.rowid
-                       WHERE notes_fts MATCH ?1 AND n.deleted_at IS NULL
+                       WHERE notes_fts MATCH ?1 AND n.deleted_at IS NULL AND n.archived_at IS NULL
                        ORDER BY bm25(notes_fts), n.updated_at DESC LIMIT ?2";
             if let Ok(mut stmt) = self.conn.prepare(sql) {
                 if let Ok(rows) = stmt.query_map(params![match_expr, limit as i64], |row| {
@@ -751,7 +796,7 @@ impl Repository {
         );
         let sql = format!(
             "SELECT {NOTE_COLUMNS} FROM notes
-             WHERE deleted_at IS NULL
+             WHERE deleted_at IS NULL AND archived_at IS NULL
                AND (title LIKE ?1 ESCAPE '\\' OR plain_text LIKE ?1 ESCAPE '\\')
              ORDER BY updated_at DESC LIMIT ?2"
         );
@@ -778,7 +823,7 @@ impl Repository {
         let mut stmt = self.conn.prepare(
             "SELECT DISTINCT nt.tag FROM note_tags nt
              JOIN notes n ON n.id = nt.note_id
-             WHERE n.deleted_at IS NULL AND n.kind = ?1
+             WHERE n.deleted_at IS NULL AND n.archived_at IS NULL AND n.kind = ?1
              ORDER BY nt.tag",
         )?;
         let tags = stmt
@@ -790,7 +835,7 @@ impl Repository {
     pub fn find_active_by_title(&self, title: &str) -> Result<Option<Note>> {
         let sql = format!(
             "SELECT {NOTE_COLUMNS} FROM notes
-             WHERE deleted_at IS NULL AND lower(trim(title)) = ?1
+             WHERE deleted_at IS NULL AND archived_at IS NULL AND lower(trim(title)) = ?1
              ORDER BY updated_at DESC LIMIT 1"
         );
         Ok(self
@@ -802,7 +847,7 @@ impl Repository {
     pub fn list_backlinks(&self, note_id: &str, title: &str) -> Result<Vec<Note>> {
         let sql = format!(
             "SELECT {NOTE_COLUMNS} FROM notes n
-             WHERE n.deleted_at IS NULL AND n.id <> ?1
+             WHERE n.deleted_at IS NULL AND n.archived_at IS NULL AND n.id <> ?1
                AND n.id IN (SELECT note_id FROM note_links WHERE target = ?2)
              ORDER BY n.updated_at DESC"
         );
@@ -819,6 +864,9 @@ impl Repository {
         let notes = self.list_all_active()?;
         let mut out = Vec::new();
         for note in notes {
+            if note.archived_at.is_some() {
+                continue;
+            }
             let doc = markdown::parse_document(&note.content);
             for task in doc.tasks(&note.content) {
                 out.push(TaskEntry {
@@ -943,6 +991,7 @@ impl Repository {
                     None,
                     now,
                     now,
+                    None,
                     None,
                 )?;
             }
