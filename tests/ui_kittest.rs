@@ -507,3 +507,27 @@ fn kittest_notes_archive_and_unarchive_flow() {
     assert!(!harness.state().notes_view_archived);
     assert_eq!(harness.state().notes.len(), 2);
 }
+
+#[test]
+fn kittest_sticky_toggle_from_notes_sidebar() {
+    let mut harness = harness_with(state_with_notes());
+    harness.run();
+
+    let note_id = harness.state().notes[0].id.clone();
+    harness.get_by_label("Sticky").click();
+    harness.run();
+
+    assert_eq!(
+        harness.state().settings.sticky_note_id.as_deref(),
+        Some(note_id.as_str())
+    );
+    assert!(harness.state().settings.autostart_enabled);
+    assert_eq!(
+        harness.state().sticky_buffer,
+        harness.state().notes[0].content
+    );
+
+    harness.get_by_label("Sticky").click();
+    harness.run();
+    assert_eq!(harness.state().settings.sticky_note_id, None);
+}

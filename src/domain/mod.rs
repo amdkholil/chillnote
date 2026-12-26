@@ -177,6 +177,9 @@ pub struct Settings {
     pub last_update_check: Option<i64>,
     /// Latest version for which the user was already notified.
     pub last_notified_version: Option<String>,
+    pub sticky_note_id: Option<String>,
+    pub sticky_window: Option<WindowGeometry>,
+    pub autostart_enabled: bool,
     pub window: Option<WindowGeometry>,
     pub last_rollover_date: Option<String>,
 }
@@ -199,6 +202,9 @@ impl Default for Settings {
             language: Language::default(),
             last_update_check: None,
             last_notified_version: None,
+            sticky_note_id: None,
+            sticky_window: None,
+            autostart_enabled: false,
             window: None,
             last_rollover_date: None,
         }

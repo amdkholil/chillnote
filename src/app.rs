@@ -72,6 +72,10 @@ pub struct AppState {
     pub editor: EditorState,
     pub textures: ImageTextures,
     pub focus_editor_pending: bool,
+    pub sticky_buffer: String,
+    pub sticky_dirty: bool,
+    pub sticky_close_pending: bool,
+    pub last_sticky_save: Instant,
 
     // Notes view
     pub notes: Vec<Note>,
@@ -184,6 +188,10 @@ impl AppState {
             editor: EditorState::new(),
             textures: ImageTextures::default(),
             focus_editor_pending: false,
+            sticky_buffer: String::new(),
+            sticky_dirty: false,
+            sticky_close_pending: false,
+            last_sticky_save: Instant::now(),
             notes: Vec::new(),
             notes_view_archived: false,
             archived_count: 0,
@@ -235,9 +243,131 @@ impl AppState {
         app
     }
 
+    pub fn set_sticky_note(&mut self, id: Option<&str>) {
+        if id == self.settings.sticky_note_id.as_deref() {
+            return;
+        }
+        self.save_sticky_now();
+        self.settings.sticky_note_id = id.map(|s| s.to_string());
+        self.sticky_dirty = false;
+        if let Some(id) = id {
+            self.sticky_buffer = self
+                .repo
+                .get_note(id)
+                .ok()
+                .flatten()
+                .map(|n| n.content)
+                .unwrap_or_default();
+            // Autostart entry is written by the native lifecycle (start / on_exit).
+            self.settings.autostart_enabled = true;
+        } else {
+            self.sticky_buffer.clear();
+        }
+        self.save_settings_now();
+    }
+
+    pub fn toggle_sticky_note(&mut self, id: &str) {
+        if self.settings.sticky_note_id.as_deref() == Some(id) {
+            self.set_sticky_note(None);
+            self.toast(self.s.toast_sticky_off, false);
+        } else {
+            self.set_sticky_note(Some(id));
+            self.toast(self.s.toast_sticky_on, false);
+        }
+    }
+
+    pub fn set_autostart(&mut self, enabled: bool) {
+        self.settings.autostart_enabled = enabled;
+        self.save_settings_now();
+        let result = if enabled {
+            crate::autostart::enable()
+        } else {
+            crate::autostart::disable()
+        };
+        if let Err(e) = result {
+            self.toast(
+                self.s.toast_autostart_fail.replace("{e}", &e.to_string()),
+                true,
+            );
+        }
+    }
+
+    pub fn save_sticky_now(&mut self) {
+        if !self.sticky_dirty {
+            return;
+        }
+        self.sticky_dirty = false;
+        if let Some(id) = self.settings.sticky_note_id.clone() {
+            if let Err(e) = self
+                .repo
+                .save_note_content(&id, &self.sticky_buffer, now_unix())
+            {
+                self.toast(self.s.toast_save_fail.replace("{e}", &e.to_string()), true);
+            }
+        }
+    }
+
+    fn show_sticky_viewport(&mut self, ctx: &Context) {
+        let Some(sticky_id) = self.settings.sticky_note_id.clone() else {
+            return;
+        };
+        if self
+            .repo
+            .get_note(&sticky_id)
+            .ok()
+            .flatten()
+            .map(|n| n.deleted_at.is_some())
+            .unwrap_or(true)
+        {
+            self.set_sticky_note(None);
+            return;
+        }
+        let geom = self.settings.sticky_window;
+        let size = geom
+            .as_ref()
+            .map(|w| [w.width.max(220.0), w.height.max(160.0)])
+            .unwrap_or([300.0, 220.0]);
+        let mut builder = egui::ViewportBuilder::default()
+            .with_title("ChillNote Sticky")
+            .with_decorations(false)
+            .with_always_on_top()
+            .with_resizable(true)
+            .with_inner_size(size)
+            .with_min_inner_size([200.0, 140.0])
+            .with_icon(std::sync::Arc::new(crate::brand::window_icon()));
+        if let Some(w) = &geom {
+            builder = builder.with_position([w.x, w.y]);
+        }
+        let id = egui::ViewportId::from_hash_of("chillnote-sticky");
+        ctx.show_viewport_immediate(id, builder, |ui, _class| {
+            crate::views::sticky_view(ui, self);
+        });
+        if self.sticky_close_pending {
+            self.sticky_close_pending = false;
+            self.set_sticky_note(None);
+            ctx.send_viewport_cmd_to(egui::ViewportId::ROOT, egui::ViewportCommand::Visible(true));
+        }
+    }
+
     /// Called once by the native entry point, after the window is created.
     /// Kept separate from `new()` so headless tests never make network calls.
     pub fn start(&mut self) {
+        if let Some(id) = self.settings.sticky_note_id.clone() {
+            match self.repo.get_note(&id) {
+                Ok(Some(note)) if note.deleted_at.is_none() => {
+                    self.sticky_buffer = note.content;
+                }
+                _ => self.settings.sticky_note_id = None,
+            }
+        }
+        if self.settings.autostart_enabled {
+            if let Err(e) = crate::autostart::enable() {
+                self.toast(
+                    self.s.toast_autostart_fail.replace("{e}", &e.to_string()),
+                    true,
+                );
+            }
+        }
         if self.settings.update_check_enabled {
             self.check_for_updates();
         }
@@ -1549,6 +1679,8 @@ impl App for AppState {
 
     fn on_exit(&mut self) {
         self.flush_current_note();
+        self.save_sticky_now();
+        let _ = crate::autostart::sync(self.settings.autostart_enabled);
         let _ = self.repo.save_settings(&self.settings);
     }
 }
@@ -1625,7 +1757,15 @@ impl AppState {
         self.track_window_geometry(&ctx);
 
         if ctx.input(|i| i.viewport().close_requested()) {
-            self.persist_before_close(&ctx);
+            if self.settings.sticky_note_id.is_some() {
+                // Keep the sticky note alive when the main window is closed.
+                ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+                ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
+                self.flush_current_note();
+                self.save_settings_now();
+            } else {
+                self.persist_before_close(&ctx);
+            }
         }
 
         self.maybe_handle_image_paste(&ctx);
@@ -1671,6 +1811,7 @@ impl AppState {
         }
 
         self.autosave_tick(&ctx);
+        self.show_sticky_viewport(&ctx);
     }
 }
 

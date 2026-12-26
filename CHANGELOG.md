@@ -6,7 +6,12 @@ Semua perubahan penting dicatat di file ini. Format mengikuti
 
 ## [Unreleased]
 
-_Belum ada perubahan._
+### Added
+
+- **Sticky note**: satu catatan bisa dipasang sebagai jendela kecil always-on-top tanpa
+  dekorasi, tetap tampil setelah restart aplikasi dan login ulang lewat autostart
+  (`~/.config/autostart/chillnote.desktop`). Posisi/ukuran/isi tersimpan di SQLite,
+  dengan toggle autostart di Pengaturan.
 
 ## [0.2.1] - 2026-12-23
 

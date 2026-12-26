@@ -18,6 +18,7 @@ Dokumentasi tambahan: [CHANGELOG.md](CHANGELOG.md) · [SECURITY.md](SECURITY.md)
 - **Export/Import**: JSON berversi dengan gambar base64 (mode Gabung / Ganti semua), serta export ZIP Markdown + folder `attachments/`.
 - **Pengaturan**: tema Gelap/Terang, ukuran huruf editor 12–24 pt, **bahasa Indonesia/Inggris**, template harian, referensi pintasan keyboard, ingat ukuran/posisi jendela, dan pengaturan pengecekan versi (otomatis/manual).
 - **Pembaruan**: saat startup aplikasi mengecek rilis stabil terbaru melalui GitHub API; bila ada versi baru, badge ringan muncul di header dengan tombol membuka halaman rilis. Tidak ada unduhan/self-update otomatis. Pengecekan bisa dimatikan di Pengaturan → Pembaruan.
+- **Sticky note**: pasang satu catatan sebagai jendela kecil tanpa dekorasi yang selalu di atas jendela lain (`Sticky` di kartu catatan). Posisi, ukuran, isi, dan ID catatan tersimpan di SQLite; entri autostart `~/.config/autostart/chillnote.desktop` dibuat otomatis agar sticky muncul kembali setelah restart aplikasi maupun login ulang. Bisa dimatikan di Pengaturan.
 - **Penyimpanan**: SQLite (WAL) di direktori data aplikasi; autosave debounce 500 ms + flush saat pindah catatan/mode atau menutup jendela.
 
 ## Kebutuhan

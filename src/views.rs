@@ -1,6 +1,7 @@
 //! UI views: Swiss-modern, calm and functional workspace.
 
 use std::path::PathBuf;
+use std::time::{Duration, Instant};
 
 use chrono::{DateTime, Datelike, Local};
 use egui::{
@@ -201,6 +202,7 @@ enum NoteSidebarAction {
     Pin(String),
     Archive(String),
     Unarchive(String),
+    Sticky(String),
     Delete(String),
     New,
     ToggleArchiveView,
@@ -427,6 +429,30 @@ pub fn notes_sidebar(ui: &mut Ui, app: &mut AppState) {
                                 actions.push(NoteSidebarAction::Select(note.id.clone()));
                             }
                             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                                let is_sticky = app.settings.sticky_note_id.as_deref()
+                                    == Some(note.id.as_str());
+                                {
+                                    let icon = app.icons.image(
+                                        ui.ctx(),
+                                        Icon::Sticky,
+                                        if is_sticky { p.accent } else { p.text_muted },
+                                    );
+                                    if ui
+                                        .add(
+                                            Button::image_and_text(
+                                                icon,
+                                                RichText::new(s.sticky).size(11.0).color(
+                                                    if is_sticky { p.accent } else { p.text_muted },
+                                                ),
+                                            )
+                                            .frame(false),
+                                        )
+                                        .on_hover_text(s.sticky_tooltip)
+                                        .clicked()
+                                    {
+                                        actions.push(NoteSidebarAction::Sticky(note.id.clone()));
+                                    }
+                                }
                                 if archived {
                                     let icon = app.icons.image(ui.ctx(), Icon::Archive, p.accent);
                                     if ui
@@ -554,6 +580,7 @@ fn apply_note_actions(app: &mut AppState, actions: Vec<NoteSidebarAction>) {
             NoteSidebarAction::Pin(id) => app.toggle_pin(&id),
             NoteSidebarAction::Archive(id) => app.archive_note_by_id(&id),
             NoteSidebarAction::Unarchive(id) => app.unarchive_note_by_id(&id),
+            NoteSidebarAction::Sticky(id) => app.toggle_sticky_note(&id),
             NoteSidebarAction::ToggleArchiveView => {
                 let archived = app.notes_view_archived;
                 app.set_notes_view_archived(!archived);
@@ -1555,6 +1582,13 @@ pub fn settings_view(ui: &mut Ui, app: &mut AppState) {
                 {
                     app.set_update_check_enabled(enabled);
                 }
+                let mut autostart = crate::autostart::is_enabled();
+                if ui
+                    .checkbox(&mut autostart, RichText::new(s.autostart).size(13.0))
+                    .changed()
+                {
+                    app.set_autostart(autostart);
+                }
 
                 let status_text = match &app.update_status {
                     crate::updater::UpdateStatus::Idle => s.update_never.to_string(),
@@ -2118,4 +2152,109 @@ pub fn toasts(ctx: &Context, app: &mut AppState) {
             }
         });
     ctx.request_repaint_after(std::time::Duration::from_millis(500));
+}
+
+// -------------------------------------------------------------- sticky note
+
+pub fn sticky_view(ui: &mut Ui, app: &mut AppState) {
+    let ctx = ui.ctx().clone();
+    let p = app.palette;
+    let s = app.s;
+
+    if ctx.input(|i| i.viewport().close_requested()) {
+        app.sticky_close_pending = true;
+    }
+
+    // Track sticky window position/size for restore after restart.
+    let info = ctx.input(|i| i.viewport().clone());
+    if let Some(rect) = info.inner_rect {
+        let geom = crate::domain::WindowGeometry {
+            x: rect.min.x,
+            y: rect.min.y,
+            width: rect.width(),
+            height: rect.height(),
+        };
+        let changed = app
+            .settings
+            .sticky_window
+            .as_ref()
+            .map(|old| {
+                (old.x - geom.x).abs() > 1.0
+                    || (old.y - geom.y).abs() > 1.0
+                    || (old.width - geom.width).abs() > 1.0
+                    || (old.height - geom.height).abs() > 1.0
+            })
+            .unwrap_or(true);
+        if changed && !info.maximized.unwrap_or(false) {
+            app.settings.sticky_window = Some(geom);
+            if app.last_sticky_save.elapsed() > Duration::from_millis(800) {
+                app.save_settings_now();
+                app.last_sticky_save = Instant::now();
+            }
+        }
+    }
+
+    Frame::NONE
+        .fill(p.gold_soft)
+        .stroke(Stroke::new(1.0, p.border))
+        .inner_margin(Margin::symmetric(12, 10))
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.horizontal(|ui| {
+                let title = app
+                    .settings
+                    .sticky_note_id
+                    .as_ref()
+                    .and_then(|id| app.repo.get_note(id).ok().flatten())
+                    .map(|n| n.display_title().to_string())
+                    .unwrap_or_else(|| s.sticky.to_string());
+                ui.label(RichText::new(title).size(13.0).strong().color(p.gold));
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    let close_icon = app.icons.image(ui.ctx(), Icon::Close, p.text_muted);
+                    if ui
+                        .add(Button::image_and_text(close_icon, "×").frame(false))
+                        .on_hover_text(s.unsticky)
+                        .clicked()
+                    {
+                        app.set_sticky_note(None);
+                    }
+                    ui.add_space(4.0);
+                    let open_icon = app.icons.image(ui.ctx(), Icon::Notes, p.gold);
+                    if ui
+                        .add(Button::image_and_text(open_icon, s.sticky_open).frame(false))
+                        .on_hover_text(s.sticky_open)
+                        .clicked()
+                    {
+                        if let Some(id) = app.settings.sticky_note_id.clone() {
+                            app.selected_note_id = Some(id.clone());
+                            app.switch_mode(AppMode::Notes);
+                            app.select_note(&id);
+                        }
+                        ctx.send_viewport_cmd_to(
+                            egui::ViewportId::ROOT,
+                            egui::ViewportCommand::Visible(true),
+                        );
+                        ctx.send_viewport_cmd_to(
+                            egui::ViewportId::ROOT,
+                            egui::ViewportCommand::Focus,
+                        );
+                    }
+                });
+            });
+            ui.add_space(4.0);
+            let resp = ui.add(
+                TextEdit::multiline(&mut app.sticky_buffer)
+                    .id(egui::Id::unique("chillnote-sticky-editor"))
+                    .frame(Frame::NONE)
+                    .desired_width(f32::INFINITY)
+                    .desired_rows(8)
+                    .font(FontId::new(13.0, FontFamily::Proportional))
+                    .text_color(p.text),
+            );
+            if resp.changed() {
+                app.sticky_dirty = true;
+            }
+        });
+
+    app.save_sticky_now();
 }

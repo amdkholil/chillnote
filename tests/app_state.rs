@@ -499,3 +499,47 @@ fn failed_update_check_is_silent_and_does_not_show_badge() {
     assert!(!app.update_in_flight);
     assert_eq!(app.editor.buffer, buffer);
 }
+
+#[test]
+fn sticky_note_persists_and_saves_edits() {
+    let dir = tempdir().unwrap();
+    let db_path = dir.path().join("app.db");
+    let mut repo = Repository::open(&db_path).unwrap();
+    let note = repo
+        .create_note(NoteKind::Note, None, "Sticky", true, "isi awal", 100)
+        .unwrap();
+    let mut app = AppState::new(repo, Some(db_path.clone()));
+
+    app.set_sticky_note(Some(&note.id));
+    assert_eq!(
+        app.settings.sticky_note_id.as_deref(),
+        Some(note.id.as_str())
+    );
+    assert_eq!(app.sticky_buffer, "isi awal");
+    assert!(app.settings.autostart_enabled);
+    assert_eq!(
+        Repository::open(&db_path)
+            .unwrap()
+            .load_settings()
+            .unwrap()
+            .sticky_note_id,
+        Some(note.id.clone())
+    );
+
+    app.sticky_buffer = "isi baru".to_string();
+    app.sticky_dirty = true;
+    app.save_sticky_now();
+    assert_eq!(
+        Repository::open(&db_path)
+            .unwrap()
+            .get_note(&note.id)
+            .unwrap()
+            .unwrap()
+            .content,
+        "isi baru"
+    );
+
+    app.set_sticky_note(None);
+    assert_eq!(app.settings.sticky_note_id, None);
+    assert!(app.sticky_buffer.is_empty());
+}

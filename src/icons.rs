@@ -27,6 +27,7 @@ pub enum Icon {
     Tasks,
     Link,
     Archive,
+    Sticky,
 }
 
 #[derive(Default)]
@@ -228,6 +229,14 @@ fn pixels(icon: Icon) -> Vec<u8> {
             c.rect(3, 6, 13, 14);
             c.line(6, 9, 10, 9);
             c.line(6, 11, 10, 11);
+        }
+        Icon::Sticky => {
+            c.rect(2, 2, 13, 13);
+            c.line(13, 13, 14, 9);
+            c.line(13, 13, 9, 14);
+            c.line(4, 5, 11, 5);
+            c.line(4, 8, 10, 8);
+            c.line(4, 11, 8, 11);
         }
     }
     c.px

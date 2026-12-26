@@ -1,4 +1,5 @@
 pub mod app;
+pub mod autostart;
 pub mod brand;
 pub mod domain;
 pub mod editor;

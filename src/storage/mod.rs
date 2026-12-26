@@ -268,6 +268,13 @@ fn load_settings_from(conn: &Connection) -> Result<Settings> {
         defaults.last_update_check = v.parse::<i64>().ok();
     }
     defaults.last_notified_version = get_setting_raw(conn, "last_notified_version")?;
+    defaults.sticky_note_id = get_setting_raw(conn, "sticky_note_id")?;
+    if let Some(v) = get_setting_raw(conn, "sticky_window")? {
+        defaults.sticky_window = serde_json::from_str::<WindowGeometry>(&v).ok();
+    }
+    if let Some(v) = get_setting_raw(conn, "autostart_enabled")? {
+        defaults.autostart_enabled = v == "1" || v.eq_ignore_ascii_case("true");
+    }
     if let Some(v) = get_setting_raw(conn, "window_json")? {
         if let Ok(geom) = serde_json::from_str::<WindowGeometry>(&v) {
             defaults.window = Some(geom);
@@ -1049,6 +1056,17 @@ impl Repository {
         if let Some(v) = &settings.last_notified_version {
             set_setting_raw(&tx, "last_notified_version", v)?;
         }
+        if let Some(v) = &settings.sticky_note_id {
+            set_setting_raw(&tx, "sticky_note_id", v)?;
+        }
+        if let Some(w) = &settings.sticky_window {
+            set_setting_raw(&tx, "sticky_window", &serde_json::to_string(w)?)?;
+        }
+        set_setting_raw(
+            &tx,
+            "autostart_enabled",
+            if settings.autostart_enabled { "1" } else { "0" },
+        )?;
         if let Some(geom) = &settings.window {
             set_setting_raw(&tx, "window_json", &serde_json::to_string(geom)?)?;
         }
