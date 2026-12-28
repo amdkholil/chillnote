@@ -1,5 +1,5 @@
 !define APP_NAME "ChillNote"
-!define VERSION "0.2.1"
+!define VERSION "0.3.0"
 !define EXE "chillnote.exe"
 !define OUT "target\windows\${APP_NAME}-${VERSION}-Setup.exe"
 

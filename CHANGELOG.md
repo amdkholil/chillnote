@@ -4,7 +4,7 @@ Semua perubahan penting dicatat di file ini. Format mengikuti
 [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan proyek memakai
 [Semantic Versioning](https://semver.org/lang/id/).
 
-## [Unreleased]
+## [0.3.0] - 2026-12-28
 
 ### Added
 
@@ -88,6 +88,7 @@ Rilis awal ChillNote.
 
 - `README.md`, `CHANGELOG.md`, `SECURITY.md`, OpenSpec change `chillnote-mvp`.
 
+[0.3.0]: https://github.com/amdkholil/chillnote/releases/tag/v0.3.0
 [0.2.1]: https://github.com/amdkholil/chillnote/releases/tag/v0.2.1
 [0.2.0]: https://github.com/amdkholil/chillnote/releases/tag/v0.2.0
 [0.1.0]: https://github.com/amdkholil/chillnote/releases/tag/v0.1.0

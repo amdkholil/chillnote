@@ -122,14 +122,14 @@ Remote: `git@github.com:amdkholil/chillnote.git`
 Workflow `.github/workflows/release.yml`:
 
 - **Push ke `main` / `workflow_dispatch`**: build `.deb` (Ubuntu), `.dmg` (macOS), dan installer Windows (NSIS), lalu upload sebagai artifact.
-- **Push tag `v*`** (mis. `git tag v0.2.1 && git push origin v0.2.1`): build ketiganya lalu publish ke **GitHub Release** dengan file instalernya.
+- **Push tag `v*`** (mis. `git tag v0.3.0 && git push origin v0.3.0`): build ketiganya lalu publish ke **GitHub Release** dengan file instalernya.
 
 Cara rilis:
 
 ```bash
-git tag v0.2.1
+git tag v0.3.0
 git push origin main
-git push origin v0.2.1
+git push origin v0.3.0
 ```
 
 Build macOS juga bisa dijalankan lokal di mesin macOS:
@@ -146,7 +146,7 @@ Build paket `.deb` (butuh `dpkg-deb`, `fakeroot`, `strip`, `gzip` — semuanya a
 ./scripts/build_deb.sh
 ```
 
-Hasil: `target/debian/chillnote_0.2.1_amd64.deb`. Paket memasang:
+Hasil: `target/debian/chillnote_0.3.0_amd64.deb`. Paket memasang:
 
 - `/usr/bin/chillnote`
 - `/usr/share/applications/chillnote.desktop` (launcher dengan `Exec=chillnote`, `Icon=chillnote`)
@@ -156,7 +156,7 @@ Hasil: `target/debian/chillnote_0.2.1_amd64.deb`. Paket memasang:
 Install/remove:
 
 ```bash
-sudo dpkg -i target/debian/chillnote_0.2.1_amd64.deb
+sudo dpkg -i target/debian/chillnote_0.3.0_amd64.deb
 sudo apt install -f          # bila ada dependensi yang belum terpenuhi
 sudo apt remove chillnote
 ```
@@ -172,7 +172,7 @@ cargo build --release
 makensis scripts/chillnote.iss
 ```
 
-Hasil: `target/windows/ChillNote-0.2.1-Setup.exe`. Paket memasang `chillnote.exe`
+Hasil: `target/windows/ChillNote-0.3.0-Setup.exe`. Paket memasang `chillnote.exe`
 ke `%LOCALAPPDATA%\ChillNote` dan membuat shortcut di desktop. Workflow
 `.github/workflows/release.yml` sudah memasukkan job Windows dan file `.exe`
 ke GitHub Release.
