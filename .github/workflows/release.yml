@@ -77,7 +77,9 @@ jobs:
 
       - name: Build Windows installer
         shell: bash
-        run: makensis scripts/chillnote.iss
+        run: |
+          cp scripts/chillnote.iss ./chillnote.iss
+          makensis chillnote.iss
 
       - name: Upload installer
         uses: actions/upload-artifact@v4
