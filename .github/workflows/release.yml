@@ -76,9 +76,8 @@ jobs:
         run: mkdir -p target/windows
 
       - name: Build Windows installer
-        shell: bash
         run: |
-          cp scripts/chillnote.iss ./chillnote.iss
+          Copy-Item scripts/chillnote.iss ./chillnote.iss
           makensis chillnote.iss
 
       - name: Upload installer
