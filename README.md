@@ -121,8 +121,8 @@ Remote: `git@github.com:amdkholil/chillnote.git`
 
 Workflow `.github/workflows/release.yml`:
 
-- **Push ke `main` / `workflow_dispatch`**: build `.deb` (Ubuntu) dan `.dmg` (macOS), lalu upload sebagai artifact.
-- **Push tag `v*`** (mis. `git tag v0.2.1 && git push origin v0.2.1`): build keduanya lalu publish ke **GitHub Release** dengan file instalernya.
+- **Push ke `main` / `workflow_dispatch`**: build `.deb` (Ubuntu), `.dmg` (macOS), dan installer Windows (NSIS), lalu upload sebagai artifact.
+- **Push tag `v*`** (mis. `git tag v0.2.1 && git push origin v0.2.1`): build ketiganya lalu publish ke **GitHub Release** dengan file instalernya.
 
 Cara rilis:
 
@@ -162,6 +162,20 @@ sudo apt remove chillnote
 ```
 
 Dependensi package hanya `libc6` dan `libgcc-s1` (backend X11/Wayland dimuat saat runtime). `lintian` melaporkan paket ini bersih.
+
+## Paket Windows (NSIS)
+
+Build paket Windows (butuh `makensis`, tersedia via `choco install nsis`):
+
+```powershell
+cargo build --release
+makensis scripts/chillnote.iss
+```
+
+Hasil: `target/windows/ChillNote-0.2.1-Setup.exe`. Paket memasang `chillnote.exe`
+ke `%LOCALAPPDATA%\ChillNote` dan membuat shortcut di desktop. Workflow
+`.github/workflows/release.yml` sudah memasukkan job Windows dan file `.exe`
+ke GitHub Release.
 
 ## Icon & Logo
 

@@ -12,6 +12,9 @@ Semua perubahan penting dicatat di file ini. Format mengikuti
   dekorasi, tetap tampil setelah restart aplikasi dan login ulang lewat autostart
   (`~/.config/autostart/chillnote.desktop`). Posisi/ukuran/isi tersimpan di SQLite,
   dengan toggle autostart di Pengaturan.
+- **Paket Windows**: job Windows di workflow rilis membangun binary dan
+  mengubahnya menjadi installer NSIS (`ChillNote-<version>-Setup.exe`) via
+  `scripts/chillnote.iss`; file `.exe` ikut dipublikasikan di GitHub Release.
 
 ## [0.2.1] - 2026-12-23
 

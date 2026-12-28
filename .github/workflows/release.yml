@@ -56,10 +56,40 @@ jobs:
           path: target/macos/ChillNote.dmg
           if-no-files-found: error
 
+  windows:
+    name: Windows (.exe installer)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Build release binary
+        run: cargo build --release
+
+      - name: Install NSIS
+        run: choco install -y nsis
+
+      - name: Create output dir
+        shell: bash
+        run: mkdir -p target/windows
+
+      - name: Build Windows installer
+        shell: bash
+        run: makensis scripts/chillnote.iss
+
+      - name: Upload installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: chillnote-windows-installer
+          path: target/windows/*.exe
+          if-no-files-found: error
+
   release:
     name: Publish GitHub Release
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [deb, macos]
+    needs: [deb, macos, windows]
     runs-on: ubuntu-latest
     steps:
       - name: Download artifacts
@@ -73,5 +103,6 @@ jobs:
           files: |
             dist/**/*.deb
             dist/**/*.dmg
+            dist/**/*.exe
           generate_release_notes: true
           fail_on_unmatched_files: true
