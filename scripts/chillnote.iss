@@ -10,6 +10,6 @@ InstallDir "$LOCALAPPDATA/${APP_NAME}"
 
 Section "Install"
   SetOutPath "$INSTDIR"
-  File "target/release/${EXE}"
+  File "${EXE}"
   CreateShortCut "$DESKTOP/${APP_NAME}.lnk" "$INSTDIR/${EXE}"
 SectionEnd

@@ -68,6 +68,9 @@ jobs:
       - name: Build release binary
         run: cargo build --release
 
+      - name: Stage binary
+        run: Copy-Item target\release\chillnote.exe .
+
       - name: Install NSIS
         run: choco install -y nsis
 
