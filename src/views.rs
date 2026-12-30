@@ -95,7 +95,7 @@ pub fn top_bar(ui: &mut Ui, app: &mut AppState) {
                         .add(
                             Button::image_and_text(
                                 close_icon,
-                                RichText::new("×").size(12.0).color(p.text_muted),
+                                RichText::new(s.close).size(12.0).color(p.text_muted),
                             )
                             .frame(false),
                         )
@@ -2212,7 +2212,7 @@ pub fn sticky_view(ui: &mut Ui, app: &mut AppState) {
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     let close_icon = app.icons.image(ui.ctx(), Icon::Close, p.text_muted);
                     if ui
-                        .add(Button::image_and_text(close_icon, "×").frame(false))
+                        .add(Button::image_and_text(close_icon, s.close).frame(false))
                         .on_hover_text(s.unsticky)
                         .clicked()
                     {

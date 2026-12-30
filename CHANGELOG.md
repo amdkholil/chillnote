@@ -4,6 +4,14 @@ Semua perubahan penting dicatat di file ini. Format mengikuti
 [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan proyek memakai
 [Semantic Versioning](https://semver.org/lang/id/).
 
+## [Unreleased]
+
+### Fixed
+
+- Tombol **New** tidak lagi menampilkan ikon `+` ganda (ikon dan teks "+ Baru").
+- Tombol **close** pada sticky note dan badge update kini hanya menampilkan ikon `×`
+  tanpa teks `×` duplikat.
+
 ## [0.3.0] - 2026-12-28
 
 ### Added

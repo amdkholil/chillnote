@@ -38,7 +38,7 @@ fn kittest_notes_view_create_note_and_switch_modes() {
     );
 
     // Clicking "+ Baru" creates a new note.
-    harness.get_by_label("+ Baru").click();
+    harness.get_by_label("Baru").click();
     harness.run();
     assert_eq!(harness.state().notes.len(), 2);
     assert!(harness.state().editor.note_id.is_some());
@@ -433,7 +433,7 @@ fn kittest_update_badge_can_be_dismissed() {
     harness.run();
 
     assert!(harness.query_by_label("Pembaruan v0.2.0").is_some());
-    harness.get_by_label("×").click();
+    harness.get_by_label("Tutup").click();
     harness.run();
     assert!(!harness.state().update_badge_visible);
     assert_eq!(
