@@ -549,6 +549,26 @@ fn settings_roundtrip_defaults_and_clamping() {
 }
 
 #[test]
+fn deactivating_sticky_clears_persisted_sticky_note_id() {
+    let mut repo = Repository::open_in_memory().unwrap();
+    let mut s = repo.load_settings().unwrap_or_default();
+
+    // Activate: the id must survive a save/load round-trip.
+    s.sticky_note_id = Some("note-sticky".to_string());
+    repo.save_settings(&s).unwrap();
+    assert_eq!(
+        repo.load_settings().unwrap().sticky_note_id.as_deref(),
+        Some("note-sticky")
+    );
+
+    // Deactivate: the stored id must be removed, otherwise the sticky window
+    // reappears on the next launch even though the user turned it off.
+    s.sticky_note_id = None;
+    repo.save_settings(&s).unwrap();
+    assert_eq!(repo.load_settings().unwrap().sticky_note_id, None);
+}
+
+#[test]
 fn json_export_import_roundtrip_with_images_and_trash_exclusion() {
     let mut src = Repository::open_in_memory().unwrap();
     let img = processed([10, 120, 200, 255], 64, 32);

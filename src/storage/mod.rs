@@ -232,6 +232,11 @@ fn set_setting_raw(conn: &Connection, key: &str, value: &str) -> Result<()> {
     Ok(())
 }
 
+fn clear_setting_raw(conn: &Connection, key: &str) -> Result<()> {
+    conn.execute("DELETE FROM settings WHERE key = ?1", params![key])?;
+    Ok(())
+}
+
 fn load_settings_from(conn: &Connection) -> Result<Settings> {
     let mut defaults = Settings::default();
     if let Some(v) = get_setting_raw(conn, "theme")? {
@@ -1056,8 +1061,12 @@ impl Repository {
         if let Some(v) = &settings.last_notified_version {
             set_setting_raw(&tx, "last_notified_version", v)?;
         }
-        if let Some(v) = &settings.sticky_note_id {
-            set_setting_raw(&tx, "sticky_note_id", v)?;
+        // Sticky note id must be explicitly cleared when deactivated; otherwise
+        // the stale id is reloaded on the next launch and the sticky window
+        // reappears even though the user turned it off.
+        match &settings.sticky_note_id {
+            Some(v) => set_setting_raw(&tx, "sticky_note_id", v)?,
+            None => clear_setting_raw(&tx, "sticky_note_id")?,
         }
         if let Some(w) = &settings.sticky_window {
             set_setting_raw(&tx, "sticky_window", &serde_json::to_string(w)?)?;
