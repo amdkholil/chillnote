@@ -11,6 +11,8 @@ Semua perubahan penting dicatat di file ini. Format mengikuti
 - Tombol **New** tidak lagi menampilkan ikon `+` ganda (ikon dan teks "+ Baru").
 - Tombol **close** pada sticky note dan badge update kini hanya menampilkan ikon `×`
   tanpa teks `×` duplikat.
+- Aplikasi tidak lagi crash dengan `WaylandError(Connection(NoCompositor))` saat
+  compositor Wayland tidak tersedia; otomatis fallback ke backend X11 (bila `DISPLAY` di-set).
 
 ## [0.3.0] - 2026-12-28
 
